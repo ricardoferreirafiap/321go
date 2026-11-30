@@ -2078,38 +2078,36 @@ Clima:`;
                               </div>
                               <div className="flex justify-between items-center mb-2 gap-3">
                                 <Label htmlFor="roteiro-texto">Roteiro</Label>
-                                <div className="flex items-center gap-2 flex-wrap justify-end">
-                                  <div className="flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1.5">
-                                    <span className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600">IA</span>
-                                    <span className="text-xs font-medium text-indigo-700">{iaRoteiroExibida}</span>
-                                  </div>
-                                  <select
-                                    value={provedorRoteiroIA}
-                                    onChange={(e) => {
-                                      const valor = e.target.value as typeof provedorRoteiroIA;
-                                      setProvedorRoteiroIA(valor);
-                                      setIaRoteiroExibida(nomesProvedorIA[valor]);
-                                    }}
-                                    className="px-3 py-1.5 text-sm border border-indigo-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                    disabled={gerandoRoteiro}
-                                  >
-                                    <option value="automatico">Automático</option>
-                                    <option value="gemini">Gemini</option>
-                                    <option value="groq">Groq</option>
-                                    <option value="openai">OpenAI</option>
-                                    <option value="wonderful">Wonderful</option>
-                                  </select>
-                                  <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={gerarRoteiroComIA}
-                                      disabled={gerandoRoteiro}
-                                      className="flex items-center gap-2 text-indigo-600 border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
-                                  >
-                                    <Sparkles className={`w-4 h-4 ${gerandoRoteiro ? 'animate-spin' : ''}`} /> {gerandoRoteiro ? 'Gerando...' : 'Analisar IA'}
-                                  </Button>
+                                <div className="flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1.5">
+                                  <span className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600">IA</span>
+                                  <span className="text-xs font-medium text-indigo-700">{iaRoteiroExibida}</span>
                                 </div>
+                                <select
+                                  value={provedorRoteiroIA}
+                                  onChange={(e) => {
+                                    const valor = e.target.value as typeof provedorRoteiroIA;
+                                    setProvedorRoteiroIA(valor);
+                                    setIaRoteiroExibida(nomesProvedorIA[valor]);
+                                  }}
+                                  className="px-3 py-1.5 text-sm border border-indigo-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                                  disabled={gerandoRoteiro}
+                                >
+                                  <option value="automatico">Automático</option>
+                                  <option value="gemini">Gemini</option>
+                                  <option value="groq">Groq</option>
+                                  <option value="openai">OpenAI</option>
+                                  <option value="wonderful">Wonderful</option>
+                                </select>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={gerarRoteiroComIA}
+                                    disabled={gerandoRoteiro}
+                                    className="flex items-center gap-2 text-indigo-600 border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                                >
+                                  <Sparkles className={`w-4 h-4 ${gerandoRoteiro ? 'animate-spin' : ''}`} /> {gerandoRoteiro ? 'Gerando...' : 'Analisar IA'}
+                                </Button>
                               </div>
                               <RoteiroForm roteiro={roteiro} onRoteiroChange={setRoteiro} />
                             </div>
@@ -2133,7 +2131,7 @@ Clima:`;
                         )}
 
                         {section === 'Experiências' && (
-                            <ExperienciasForm experiencias={experiencias} onExperienciasChange={setExperiencias} />
+                            <ExperienciasForm experiencias={experiencias} onExperienciasChange={setExperiencias} mostrarTotal={false} />
                         )}
                       </div>
                     </>
@@ -2311,7 +2309,7 @@ Clima:`;
                           />
                         </div>
                       ) : (
-                        <p className="text-sm text-gray-600">Salve o orçamento primeiro para visualizar o roteiro.</p>
+                        <p className="text-sm text-gray-500">Salve o orçamento primeiro para visualizar o roteiro.</p>
                       )}
                     </div>
                 )}
@@ -2771,3 +2769,4 @@ Clima:`;
       </>
   );
 }
+

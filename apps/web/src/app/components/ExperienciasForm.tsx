@@ -68,6 +68,7 @@ interface Experiencia {
 interface ExperienciasFormProps {
   experiencias: Experiencia[];
   onExperienciasChange: (experiencias: Experiencia[]) => void;
+  mostrarTotal?: boolean;
 }
 
 const tiposExperiencia = [
@@ -223,6 +224,7 @@ const formDetalhesVazio = {
 export default function ExperienciasForm({
   experiencias,
   onExperienciasChange,
+  mostrarTotal = true,
 }: ExperienciasFormProps) {
   const normalizarTextoBusca = (valor: unknown): string =>
     String(valor || "")
@@ -1074,7 +1076,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
               </Button>
             </div>
           )}
-          <div className="mt-3 pt-3 border-t border-blue-200">
+          <div className="mt-3 pt-3 border-t">
             <Button variant="ghost" size="sm"
               onClick={abrirFormManual}
               className="text-xs text-indigo-600 w-full">
@@ -1505,13 +1507,15 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
               </div>
             ))}
           </div>
-          <div className="mt-3 pt-3 border-t">
-            <p className="text-sm font-semibold text-gray-900">
-              Total Experiências: R${" "}
-              {experiencias.reduce((s, e) => s + (e.preco || 0), 0)
-                .toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
-          </div>
+          {mostrarTotal && (
+            <div className="mt-3 pt-3 border-t">
+              <p className="text-sm font-semibold text-gray-900">
+                Total Experiências: R${" "}
+                {experiencias.reduce((s, e) => s + (e.preco || 0), 0)
+                  .toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            </div>
+          )}
         </Card>
       )}
 
@@ -1523,3 +1527,4 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     </div>
   );
 }
+
