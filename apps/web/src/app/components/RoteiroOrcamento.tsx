@@ -1906,6 +1906,7 @@ export default function RoteiroOrcamento() {
               .filter((p: any) => p?.hospedagemNome?.trim())
               .map((p: any, idx: number) => {
                 const nome        = p.hospedagemNome        || "";
+                const local       = p.hospedagemLocal       || "";
                 const endereco    = p.hospedagemEndereco    || "";
                 const telefone    = p.hospedagemTelefone    || "";
                 const email       = p.hospedagemEmail       || "";
@@ -1918,12 +1919,8 @@ export default function RoteiroOrcamento() {
                 const comodidades = p.hospedagemComodidades || "";
                 const noites      = p.hospedagemNoites      || "";
                 const politicas   = p.hospedagemPoliticasCondicoesInformacoesEspeciais || "";
-                const links: string[] = (() => {
-                  const l: string[] = [];
-                  if (Array.isArray(p.hospedagemLinks)) l.push(...p.hospedagemLinks.filter(Boolean));
-                  if (p.hospedagemLink && !l.includes(p.hospedagemLink)) l.push(p.hospedagemLink);
-                  return l.map(obterLinkExternoSeguro).filter(Boolean);
-                })();
+                const voucher     = p.hospedagemVoucher || p.voucher || "";
+                const voucherTipo = p.hospedagemVoucherTipo || p.voucherTipo || null;
                 const fotos: string[] = (() => {
                   const f: string[] = [];
                   if (Array.isArray(p.hospedagemFotos)) f.push(...p.hospedagemFotos.filter(Boolean));
@@ -2064,14 +2061,14 @@ export default function RoteiroOrcamento() {
                           <p className="text-[13px] text-white/82 leading-relaxed">{comodidades}</p>
                         </div>
                       )}
-                      {h.politicasCondicoesInformacoesEspeciais && (
+                      {politicas && (
                         <div className="rounded-xl bg-white/8 px-4 py-3">
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-1.5">Políticas e informações</p>
-                          <p className="text-[13px] text-white/82 leading-relaxed whitespace-pre-line">{h.politicasCondicoesInformacoesEspeciais}</p>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-1.5">Politicas e informacoes</p>
+                          <p className="text-[13px] text-white/82 leading-relaxed whitespace-pre-line">{politicas}</p>
                         </div>
                       )}
-                      {h.voucher && (
-                        <button type="button" onClick={() => { const win = window.open(""); if (win && h.voucher) { win.document.body.innerHTML = h.voucherTipo === "pdf" ? `<iframe src="${h.voucher}" style="width:100%;height:100%;border:none;"></iframe>` : `<img src="${h.voucher}" alt="Voucher" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`; } }}
+                      {voucher && (
+                        <button type="button" onClick={() => { const win = window.open(""); if (win && voucher) { win.document.body.innerHTML = voucherTipo === "pdf" ? `<iframe src="${voucher}" style="width:100%;height:100%;border:none;"></iframe>` : `<img src="${voucher}" alt="Voucher" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`; } }}
                           className="w-full rounded-xl border border-white/15 bg-white/8 px-4 py-3 text-[13px] font-semibold text-white/90 hover:bg-white/15 transition-colors text-center">
                           Abrir Voucher da Hospedagem
                         </button>
@@ -2273,7 +2270,7 @@ export default function RoteiroOrcamento() {
             {orc.restaurante.map((r: any, idx: number) => (
                 <div key={idx} className="p-3 bg-gray-50 rounded-lg">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-semibold text-gray-900 text-sm">{r.nome}</span>
+                    <p className="font-semibold text-gray-900 text-sm">{r.nome}</p>
                     {r.tipoCozinha && <span className="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded">{r.tipoCozinha}</span>}
                   </div>
                   <p className="text-sm text-gray-600 mt-1">{r.local}</p>
@@ -2292,7 +2289,8 @@ export default function RoteiroOrcamento() {
 
                   <div className="mt-2 flex flex-col items-start gap-1.5 text-xs">
                     {obterLinkExternoSeguro(r.website) && (
-                      <a href={obterLinkExternoSeguro(r.website)} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline flex items-center gap-1.5">
+                      <a href={obterLinkExternoSeguro(r.website)} target="_blank" rel="noreferrer" title="WhatsApp"
+                        className="text-blue-600 hover:underline flex items-center gap-1.5">
                         <Globe className="w-3.5 h-3.5" />
                         Website
                       </a>
@@ -2717,4 +2715,3 @@ export default function RoteiroOrcamento() {
     </div>
   );
 }
-
