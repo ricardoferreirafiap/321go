@@ -261,6 +261,28 @@ export default function ExperienciasForm({
     return semSufixo || nomeOriginal;
   };
 
+  const chaveComparacaoExperiencia = (item: {
+    nome?: unknown;
+    local?: unknown;
+    endereco?: unknown;
+  }): string => {
+    const nome = normalizarTextoBusca(item?.nome);
+    const local = normalizarTextoBusca(item?.local);
+    const endereco = normalizarTextoBusca(item?.endereco);
+    return `${nome}::${local || endereco || "sem-local"}`;
+  };
+
+  const jaExisteExperiencia = (item: {
+    nome?: unknown;
+    local?: unknown;
+    endereco?: unknown;
+  }): boolean => {
+    const chaveNovaExperiencia = chaveComparacaoExperiencia(item);
+    return experiencias.some((experienciaExistente) => (
+      chaveComparacaoExperiencia(experienciaExistente) === chaveNovaExperiencia
+    ));
+  };
+
   const filtrarResultadosNaoGenericos = (lista: any[]) => {
     const buscaNormalizada = normalizarTextoBusca(busca);
     const tokensIgnorados = new Set([
@@ -634,18 +656,27 @@ ${!temConteudo ? "- O conteúdo do arquivo não pôde ser lido; baseie a anális
     const provedor: "wonderful" = "wonderful";
     const focoCompras = consultaIndicaCompras(local);
     const rodada = Number(options?.rodada || 1);
+    const quantidadeSolicitada = 25;
     const nomesParaEvitar = (Array.isArray(options?.evitarNomes) ? options.evitarNomes : [])
       .map((item) => String(item || "").trim())
       .filter(Boolean)
       .slice(0, 30);
-    const prompt = `Liste 10 opções reais e relevantes para a busca "${local}".
+    const nomesParaEvitarNormalizados = new Set(
+      nomesParaEvitar
+        .map((item) => normalizarTextoBusca(item))
+        .filter(Boolean)
+    );
+    const prompt = `Liste ${quantidadeSolicitada} opções reais e relevantes para a busca "${local}".
 
 Regras:
+- Rota exata de busca no backend: GET /api/place-experiences?place=<place>&rodada=<n>&evitarNomes=<nome1|nome2|...>.
 - Se a busca indicar compras (ex: compras, shopping, outlet, Paraguai), priorize lojas, shoppings, galerias e centros comerciais.
 - Não invente locais genéricos sem relação com a consulta.
 - Traga endereço completo e link do Google Maps sempre que possível.
+- Evite repetir nomes dentro da própria resposta.
 - Responda SOMENTE com array JSON, sem texto extra.
 - Rodada da pesquisa: ${rodada}.
+- Se a rodada for maior que 1, traga opções diferentes da rodada anterior (menos óbvias, mas ainda relevantes e reais).
 ${nomesParaEvitar.length > 0 ? `- Nao repita estes nomes ja exibidos: ${nomesParaEvitar.join(" | ")}.` : ""}
 
 Formato de cada item:
@@ -660,17 +691,60 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
       );
       if (!data?.reply) return [];
       const clean = data.reply.replace(/^```json\s*/i,"").replace(/^```\s*/i,"").replace(/```\s*$/i,"").trim();
-      const parsed = JSON.parse(clean);
-      if (Array.isArray(parsed) && parsed.length > 0)
-        return parsed.slice(0, 10).map((it: any, idx: number) => ({
-          placeId: idx + 1,
-          nome: limparNomeComTermoBusca(it?.nome || local, local), local: String(it?.local || local),
-          endereco: String(it?.endereco || local),
-          classificacao: Number(it?.classificacao || 4.5),
-          totalAvaliacoes: Number(it?.totalAvaliacoes || 0),
-          descricao: String(it?.descricao || ""), priceLevel: String(it?.priceLevel || "$$"),
-          urlMaps: String(it?.urlMaps || "").trim(),
-        }));
+      const parsed = JSON.parse(clean) as unknown;
+      const rawItens = Array.isArray(parsed)
+        ? parsed
+        : (parsed && typeof parsed === "object" && Array.isArray((parsed as { options?: unknown[] }).options)
+          ? (parsed as { options: unknown[] }).options
+          : []);
+
+      if (rawItens.length > 0) {
+        const nomesJaIncluidos = new Set<string>();
+        const itensNormalizados = rawItens
+          .map((rawItem) => {
+            const it = (rawItem || {}) as Record<string, unknown>;
+            const nomeOriginal = String(it.nome || local).trim();
+            const nomeNormalizado = normalizarTextoBusca(nomeOriginal);
+
+            if (!nomeNormalizado || nomesParaEvitarNormalizados.has(nomeNormalizado) || nomesJaIncluidos.has(nomeNormalizado)) {
+              return null;
+            }
+            nomesJaIncluidos.add(nomeNormalizado);
+
+            const classificacaoNumero = Number(it.classificacao);
+            const totalAvaliacoesNumero = Number(it.totalAvaliacoes);
+
+            return {
+              nome: limparNomeComTermoBusca(nomeOriginal || local, local),
+              local: String(it.local || local),
+              endereco: String(it.endereco || local),
+              classificacao: Number.isFinite(classificacaoNumero) ? classificacaoNumero : 4.5,
+              totalAvaliacoes: Number.isFinite(totalAvaliacoesNumero) ? totalAvaliacoesNumero : 0,
+              descricao: String(it.descricao || ""),
+              priceLevel: String(it.priceLevel || "$$"),
+              urlMaps: String(it.urlMaps || "").trim(),
+            };
+          })
+          .filter((item): item is {
+            nome: string;
+            local: string;
+            endereco: string;
+            classificacao: number;
+            totalAvaliacoes: number;
+            descricao: string;
+            priceLevel: string;
+            urlMaps: string;
+          } => item !== null)
+          .slice(0, 10)
+          .map((item, idx) => ({
+            placeId: idx + 1,
+            ...item,
+          }));
+
+        if (itensNormalizados.length > 0) {
+          return itensNormalizados;
+        }
+      }
     } catch {
       return [];
     }
@@ -720,7 +794,10 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     let abrirManual = false;
 
     try {
-      const resposta = await buscarExperienciasDestino(termoBusca);
+      const resposta = await buscarExperienciasDestino(termoBusca, {
+        rodada,
+        evitarNomes: options?.evitarNomes,
+      });
       let itens = (Array.isArray(resposta?.itens) ? resposta.itens : []).map((item) => ({
         ...item,
         nome: limparNomeComTermoBusca(item?.nome, termoBusca),
@@ -832,6 +909,15 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
 
   const adicionarExperiencia = () => {
     if (!selecionado) { setErro("Selecione uma experiência da busca."); return; }
+    if (jaExisteExperiencia({
+      nome: selecionado.nome,
+      local: selecionado.local,
+      endereco: selecionado.endereco,
+    })) {
+      setErro("Essa experiência já foi adicionada.");
+      return;
+    }
+
     onExperienciasChange([...experiencias, {
       id: Date.now(),
       nome: selecionado.nome, local: selecionado.local, endereco: selecionado.endereco,
@@ -844,12 +930,22 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
       telefoneOperador: "", linkIngresso: "", politicaCancelamento: "",
       voucher: voucher?.base64 || null, voucherTipo: voucher?.tipo || null, voucherNome: voucher?.nome || "",
     }]);
+    setErro("");
     setSelecionado(null); setFormDetalhes(formDetalhesVazio);
     setVoucher(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const adicionarExperienciaRapida = (exp: any) => {
+    if (jaExisteExperiencia({
+      nome: exp?.nome || busca || "Experiência",
+      local: exp?.local || busca || "",
+      endereco: exp?.endereco || "",
+    })) {
+      setErro("Essa experiência já foi adicionada.");
+      return;
+    }
+
     onExperienciasChange([...experiencias, {
       id: Date.now() + Math.floor(Math.random() * 1000),
       nome: String(exp?.nome || busca || "Experiência"),
@@ -876,6 +972,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
       voucherTipo: null,
       voucherNome: "",
     }]);
+    setErro("");
   };
 
   // ─── adicionar manual ────────────────────────────────────────────────────
@@ -1026,7 +1123,25 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     return '';
   };
 
-  const resultadosRender = filtrarResultadosNaoGenericos(resultados);
+  const sortByNome = <T extends { nome?: string | null }>(items: T[]): T[] => (
+    [...items].sort((a, b) => (
+      String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR", {
+        sensitivity: "base",
+        numeric: true,
+      })
+    ))
+  );
+
+  const chavesExperienciasAdicionadas = new Set(
+    experiencias.map((exp) => chaveComparacaoExperiencia(exp))
+  );
+
+  const resultadosRender = sortByNome(
+    filtrarResultadosNaoGenericos(resultados).filter(
+      (item) => !chavesExperienciasAdicionadas.has(chaveComparacaoExperiencia(item))
+    )
+  );
+  const experienciasOrdenadas = sortByNome(experiencias);
   const itensPorPagina = 10;
   const totalPaginasResultados = Math.max(1, Math.ceil(resultadosRender.length / itensPorPagina));
   const inicioPaginaResultados = (paginaResultados - 1) * itensPorPagina;
@@ -1622,7 +1737,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
             Experiências Adicionadas ({experiencias.length})
           </h4>
           <div className="space-y-2">
-            {experiencias.map((exp) => (
+            {experienciasOrdenadas.map((exp) => (
               <div key={exp.id}
                 className="flex items-start justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
                 <div className="flex-1 min-w-0">

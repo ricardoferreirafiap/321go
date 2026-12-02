@@ -22,7 +22,10 @@ let PlaceExperiencesController = class PlaceExperiencesController {
         this.placeExperiencesService = placeExperiencesService;
     }
     searchExperiences(query) {
-        return this.placeExperiencesService.searchExperiences(query.place);
+        return this.placeExperiencesService.searchExperiences(query.place, {
+            rodada: query.rodada,
+            evitarNomes: query.evitarNomes,
+        });
     }
 };
 exports.PlaceExperiencesController = PlaceExperiencesController;

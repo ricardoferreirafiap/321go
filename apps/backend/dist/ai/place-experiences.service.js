@@ -17,22 +17,34 @@ let PlaceExperiencesService = class PlaceExperiencesService {
     aiRepository;
     placeExperiencesRepository;
     maxExperiences = 10;
+    maxPromptExperiences = 25;
     constructor(aiRepository, placeExperiencesRepository) {
         this.aiRepository = aiRepository;
         this.placeExperiencesRepository = placeExperiencesRepository;
     }
-    async searchExperiences(place) {
+    async searchExperiences(place, options = {}) {
         const normalizedPlace = String(place || '').trim();
         if (!normalizedPlace) {
             throw new common_1.BadRequestException('Parametro place e obrigatorio.');
         }
+        const rodada = Number(options?.rodada || 1);
+        const rodadaNormalizada = Number.isFinite(rodada) && rodada > 0 ? Math.floor(rodada) : 1;
+        const nomesParaEvitar = this.normalizeEvitarNomes(options?.evitarNomes);
+        const nomesParaEvitarSet = new Set(nomesParaEvitar.map((item) => this.normalizeText(item)).filter(Boolean));
         const promptLines = [
+            'ROTA_EXATA_BUSCA_EXPERIENCIAS: GET /api/place-experiences?place=<place>&rodada=<n>&evitarNomes=<nome1|nome2|...>',
             `BUSCA_EXPERIENCIAS: ${normalizedPlace}`,
-            `LIMITE_EXPERIENCIAS: ${this.maxExperiences}`,
+            `LIMITE_EXPERIENCIAS: ${this.maxPromptExperiences}`,
+            `RODADA_PESQUISA: ${rodadaNormalizada}`,
             'Retorne somente experiencias reais e relevantes ao termo pesquisado.',
+            'Evite repetir nomes dentro da resposta.',
+            'Se RODADA_PESQUISA for maior que 1, priorize opcoes diferentes das rodadas anteriores (ainda reais e relevantes).',
             'Retorne SOMENTE um array JSON com itens no formato:',
             '{"nome":"","local":"","endereco":"","classificacao":0,"totalAvaliacoes":0,"descricao":"","priceLevel":"$$","urlMaps":""}',
         ];
+        if (nomesParaEvitar.length > 0) {
+            promptLines.push(`NAO_REPETIR_NOMES: ${nomesParaEvitar.join(' | ')}`);
+        }
         const messages = [{ role: 'user', content: promptLines.join('\n') }];
         let rawReply = '';
         try {
@@ -51,7 +63,8 @@ let PlaceExperiencesService = class PlaceExperiencesService {
                     error.code === 'AI_PROVIDER_UNAVAILABLE' ||
                     error.code === 'WONDERFUL_REQUEST_FAILED';
                 if (shouldFallbackToGoogle) {
-                    const googleOptions = await this.placeExperiencesRepository.searchGoogleMapsExperiences(normalizedPlace, this.maxExperiences);
+                    const googleOptionsRaw = await this.placeExperiencesRepository.searchGoogleMapsExperiences(normalizedPlace, this.maxPromptExperiences);
+                    const googleOptions = this.filterExcludedOptions(googleOptionsRaw, nomesParaEvitarSet).slice(0, this.maxExperiences);
                     if (googleOptions.length > 0) {
                         return {
                             totalPlaces: googleOptions.length,
@@ -59,7 +72,7 @@ let PlaceExperiencesService = class PlaceExperiencesService {
                             fallback: 'google-places',
                         };
                     }
-                    const localFallback = this.buildLocalFallbackOptions(normalizedPlace);
+                    const localFallback = this.filterExcludedOptions(this.buildLocalFallbackOptions(normalizedPlace), nomesParaEvitarSet).slice(0, this.maxExperiences);
                     if (localFallback.length > 0) {
                         return {
                             totalPlaces: localFallback.length,
@@ -76,14 +89,15 @@ let PlaceExperiencesService = class PlaceExperiencesService {
             throw new common_1.InternalServerErrorException('Falha ao buscar experiencias com IA.');
         }
         const parsed = this.parseAiFallbackJson(rawReply);
-        const options = this.normalizeExperienceAiOptions(parsed, normalizedPlace);
+        const options = this.normalizeExperienceAiOptions(parsed, normalizedPlace, nomesParaEvitarSet);
         if (options.length > 0) {
             return {
                 totalPlaces: options.length,
                 options,
             };
         }
-        const googleOptions = await this.placeExperiencesRepository.searchGoogleMapsExperiences(normalizedPlace, this.maxExperiences);
+        const googleOptionsRaw = await this.placeExperiencesRepository.searchGoogleMapsExperiences(normalizedPlace, this.maxPromptExperiences);
+        const googleOptions = this.filterExcludedOptions(googleOptionsRaw, nomesParaEvitarSet).slice(0, this.maxExperiences);
         if (googleOptions.length > 0) {
             return {
                 totalPlaces: googleOptions.length,
@@ -91,7 +105,7 @@ let PlaceExperiencesService = class PlaceExperiencesService {
                 fallback: 'google-places',
             };
         }
-        const localFallback = this.buildLocalFallbackOptions(normalizedPlace);
+        const localFallback = this.filterExcludedOptions(this.buildLocalFallbackOptions(normalizedPlace), nomesParaEvitarSet).slice(0, this.maxExperiences);
         if (localFallback.length > 0) {
             return {
                 totalPlaces: localFallback.length,
@@ -190,7 +204,7 @@ let PlaceExperiencesService = class PlaceExperiencesService {
         }
         return null;
     }
-    normalizeExperienceAiOptions(parsed, place) {
+    normalizeExperienceAiOptions(parsed, place, nomesParaEvitarSet) {
         const rawItems = this.extractExperienceItems(parsed);
         if (!Array.isArray(rawItems) || rawItems.length === 0) {
             return [];
@@ -207,7 +221,7 @@ let PlaceExperiencesService = class PlaceExperiencesService {
                 continue;
             }
             const normalizedName = this.normalizeText(nome);
-            if (!normalizedName || seenNames.has(normalizedName)) {
+            if (!normalizedName || seenNames.has(normalizedName) || nomesParaEvitarSet.has(normalizedName)) {
                 continue;
             }
             seenNames.add(normalizedName);
@@ -255,6 +269,38 @@ let PlaceExperiencesService = class PlaceExperiencesService {
             return typed.attractions;
         }
         return [];
+    }
+    normalizeEvitarNomes(value) {
+        if (!Array.isArray(value)) {
+            return [];
+        }
+        const seen = new Set();
+        const normalized = [];
+        for (const rawItem of value) {
+            const item = String(rawItem || '').trim();
+            if (!item) {
+                continue;
+            }
+            const key = this.normalizeText(item);
+            if (!key || seen.has(key)) {
+                continue;
+            }
+            seen.add(key);
+            normalized.push(item);
+            if (normalized.length >= 30) {
+                break;
+            }
+        }
+        return normalized;
+    }
+    filterExcludedOptions(options, nomesParaEvitarSet) {
+        if (!nomesParaEvitarSet.size) {
+            return options;
+        }
+        return options.filter((item) => {
+            const normalizedName = this.normalizeText(item?.nome);
+            return normalizedName ? !nomesParaEvitarSet.has(normalizedName) : true;
+        });
     }
     normalizeText(value) {
         return String(value || '')

@@ -8,7 +8,10 @@ export class PlaceExperiencesController {
 
   @Get('place-experiences')
   searchExperiences(@Query() query: PlaceExperiencesQueryDto) {
-    return this.placeExperiencesService.searchExperiences(query.place);
+    return this.placeExperiencesService.searchExperiences(query.place, {
+      rodada: query.rodada,
+      evitarNomes: query.evitarNomes,
+    });
   }
 }
 

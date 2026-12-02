@@ -8,8 +8,11 @@ export declare class PlaceExperiencesController {
         options: import("./place-experiences.repository").ExperienceOption[];
         fallback: string;
     } | {
-        totalPlaces: number;
-        options: import("./place-experiences.repository").ExperienceOption[];
+        totalPlaces: any;
+        options: {
+            rodada?: number;
+            evitarNomes?: string[];
+        };
         fallback?: undefined;
     }>;
 }

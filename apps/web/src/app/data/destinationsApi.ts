@@ -100,6 +100,11 @@ export interface ExperienciaBuscaResponse {
   fallbackReason?: string;
 }
 
+export interface BuscarExperienciasDestinoOptions {
+  rodada?: number;
+  evitarNomes?: string[];
+}
+
 const API_BASE_URL = API_CONFIG.apiBase;
 const ENABLE_LEGACY_DESTINATIONS_FALLBACK = false;
 
@@ -430,15 +435,33 @@ export async function buscarHospedagensDestino(query: string): Promise<Hospedage
   }
 }
 
-export async function buscarExperienciasDestino(query: string): Promise<ExperienciaBuscaResponse> {
+export async function buscarExperienciasDestino(
+  query: string,
+  options: BuscarExperienciasDestinoOptions = {},
+): Promise<ExperienciaBuscaResponse> {
   const normalizedQuery = String(query || '').trim();
   if (!normalizedQuery) {
     return { itens: [], fallback: false };
   }
 
+  const params = new URLSearchParams({ place: normalizedQuery });
+  const rodada = Number(options?.rodada || 1);
+  if (Number.isFinite(rodada) && rodada > 1) {
+    params.set('rodada', String(Math.floor(rodada)));
+  }
+
+  const evitarNomes = (Array.isArray(options?.evitarNomes) ? options.evitarNomes : [])
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+    .slice(0, 30);
+
+  if (evitarNomes.length > 0) {
+    params.set('evitarNomes', evitarNomes.join('|'));
+  }
+
   try {
     const response = await request<{ options?: ExperienciaDestinoResultado[]; fallback?: string }>(
-      `/place-experiences?place=${encodeURIComponent(normalizedQuery)}`,
+      `/place-experiences?${params.toString()}`,
     );
 
     const options = Array.isArray(response?.options) ? response.options : [];

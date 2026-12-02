@@ -14,6 +14,8 @@ const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
 class PlaceExperiencesQueryDto {
     place;
+    rodada;
+    evitarNomes;
 }
 exports.PlaceExperiencesQueryDto = PlaceExperiencesQueryDto;
 __decorate([
@@ -23,4 +25,36 @@ __decorate([
     (0, class_validator_1.MaxLength)(160),
     __metadata("design:type", String)
 ], PlaceExperiencesQueryDto.prototype, "place", void 0);
+__decorate([
+    (0, class_transformer_1.Transform)(({ value }) => {
+        if (value === undefined || value === null || String(value).trim() === '') {
+            return undefined;
+        }
+        return Number(value);
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsInt)(),
+    (0, class_validator_1.Min)(1),
+    (0, class_validator_1.Max)(30),
+    __metadata("design:type", Number)
+], PlaceExperiencesQueryDto.prototype, "rodada", void 0);
+__decorate([
+    (0, class_transformer_1.Transform)(({ value }) => {
+        const rawValues = Array.isArray(value)
+            ? value
+            : String(value || '')
+                .split('|')
+                .flatMap((chunk) => chunk.split(','));
+        return rawValues
+            .map((item) => String(item || '').trim())
+            .filter(Boolean)
+            .slice(0, 30);
+    }),
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsArray)(),
+    (0, class_validator_1.ArrayMaxSize)(30),
+    (0, class_validator_1.IsString)({ each: true }),
+    (0, class_validator_1.MaxLength)(140, { each: true }),
+    __metadata("design:type", Array)
+], PlaceExperiencesQueryDto.prototype, "evitarNomes", void 0);
 //# sourceMappingURL=place-experiences-query.dto.js.map
