@@ -397,7 +397,7 @@ function extrairDiasDoRoteiro(texto: string): DiaRoteiroExibicao[] {
       continue;
     }
 
-    const matchDia = textoLimpo.match(/^(dia\s+\d+)(?:\s*[-:–—]\s*(.+))?/i);
+    const matchDia = textoLimpo.match(/^(dia\s+\d+)(?:\s*[-:–]\s*(.+))?/i);
     if (matchDia) {
       const titulo = matchDia[2]?.trim()
         ? `${matchDia[1].replace(/\s+/g, ' ').replace(/^dia/i, 'Dia')} - ${matchDia[2].trim()}`
@@ -444,7 +444,7 @@ function extrairBlocosRoteiro(texto: string): { cabecalho: string; blocos: Bloco
       continue;
     }
 
-    const matchDia = textoLimpo.match(/^(dia\s+\d+)(?:\s*[-:–—]\s*(.+))?/i);
+    const matchDia = textoLimpo.match(/^(dia\s+\d+)(?:\s*[-:–]\s*(.+))?/i);
     if (matchDia) {
       const titulo = matchDia[2]?.trim()
         ? `${matchDia[1].replace(/\s+/g, ' ').replace(/^dia/i, 'Dia')} - ${matchDia[2].trim()}`
@@ -1338,9 +1338,9 @@ export default function RoteiroOrcamento() {
   });
   
   console.log('[RoteiroOrcamento] segurosAdicionais filtrados:', segurosAdicionais);
-  console.log('[RoteiroOrcamento] possuiSeguro:', segurosPacotes.length > 0 || segurosAdicionais.length > 0);
-  
   const possuiSeguro = segurosPacotes.length > 0 || segurosAdicionais.length > 0;
+
+  console.log('[RoteiroOrcamento] possuiSeguro:', possuiSeguro);
   const agente = (
     orc.agenteViagem
       ? funcionarios.find((funcionario) => funcionario.name === orc.agenteViagem) ?? null
@@ -1365,14 +1365,14 @@ export default function RoteiroOrcamento() {
         data: dia.data,
         atividades: Array.isArray(dia.atividades)
           ? dia.atividades.map((atividade: any, atividadeIdx: number) => ({
-              id: atividadeIdx + 1,
+              id: atividade.id ?? atividadeIdx + 1,
               hora: atividade.hora,
               descricao: String(atividade.descricao || atividade.atividade || '').trim(),
               tipo: atividade.tipo,
             }))
           : [],
       }))
-    : extrairDiasDoRoteiro(orc.roteiro || '');
+    : extrairDiasDoRoteiro(orc?.roteiro || '');
   const diaSelecionado = diasRoteiroExibicao.find((dia) => dia.id === diaAtivoId) || diasRoteiroExibicao[0] || null;
   const itensRoteiro = [
     { id: "pacotes", titulo: "Pacotes", icone: OrcamentoReferenceIcon, classe: "bg-[#0a0534] text-white hover:bg-[#140a4d]", disponivel: Boolean(orc.pacotes?.length) },
@@ -1858,8 +1858,7 @@ export default function RoteiroOrcamento() {
                             <Phone className="h-4 w-4 text-white/50 shrink-0" />
                             <div className="flex-1 min-w-0">
                               <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-0.5">Telefone</p>
-                              <div className="flex items-center gap-2">
-                                <a href={`tel:${telefone}`} className="text-[13px] font-medium text-[#e07b20] hover:underline flex-1">{telefone}</a>
+                              <div className="flex items-center gap-1.5"><a href={`tel:${telefone}`} className="text-[13px] font-medium text-[#e07b20] hover:underline flex-1">{telefone}</a>
                                 <a href={`https://wa.me/${telefone.replace(/\D/g, "")}`}
                                   target="_blank" rel="noreferrer" aria-label="Enviar mensagem no WhatsApp"
                                   className="shrink-0 flex items-center justify-center h-7 w-7 rounded-full bg-white/10 hover:bg-white/20 transition-colors" title="WhatsApp">
@@ -2014,14 +2013,14 @@ export default function RoteiroOrcamento() {
                           <div><p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-0.5">Regime</p><p className="text-[13px] font-medium text-white/85">{regime}</p></div>
                         </div>
                       )}
-                      {endereco && (
+                      {(local || endereco) && (
                         <div className="flex items-start gap-3 rounded-xl bg-white/8 px-4 py-3">
                           <MapPin className="h-4 w-4 text-white/50 mt-0.5 shrink-0" />
                           <div className="flex-1 min-w-0">
                             <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-0.5">Endereço</p>
                             <div className="flex items-center gap-2">
-                              <p className="text-[13px] text-white/85 flex-1">{endereco}</p>
-                              <a href={`https://maps.google.com/?q=${encodeURIComponent(endereco)}`}
+                              <p className="text-[13px] text-white/85 flex-1">{local || endereco}</p>
+                              <a href={`https://maps.google.com/?q=${encodeURIComponent(local || endereco)}`}
                                 target="_blank" rel="noreferrer" aria-label="Abrir no Google Maps"
                                 className="shrink-0 flex items-center justify-center h-7 w-7 rounded-full bg-white/10 hover:bg-white/20 transition-colors" title="Ver no Google Maps">
                                 <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -2039,8 +2038,7 @@ export default function RoteiroOrcamento() {
                               <Phone className="h-4 w-4 text-white/50 shrink-0" />
                               <div className="flex-1 min-w-0">
                                 <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-0.5">Telefone</p>
-                                <div className="flex items-center gap-2">
-                                  <a href={`tel:${telefone}`} className="text-[13px] font-medium text-[#e07b20] hover:underline flex-1">{telefone}</a>
+                                <div className="flex items-center gap-1.5"><a href={`tel:${telefone}`} className="text-[13px] font-medium text-[#e07b20] hover:underline flex-1">{telefone}</a>
                                   <a href={`https://wa.me/${telefone.replace(/\D/g, "")}`}
                                     target="_blank" rel="noreferrer" aria-label="Enviar mensagem no WhatsApp"
                                     className="shrink-0 flex items-center justify-center h-7 w-7 rounded-full bg-white/10 hover:bg-white/20 transition-colors" title="WhatsApp">
@@ -2066,22 +2064,17 @@ export default function RoteiroOrcamento() {
                           <p className="text-[13px] text-white/82 leading-relaxed">{comodidades}</p>
                         </div>
                       )}
-                      {politicas && (
+                      {h.politicasCondicoesInformacoesEspeciais && (
                         <div className="rounded-xl bg-white/8 px-4 py-3">
                           <p className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-1.5">Políticas e informações</p>
-                          <p className="text-[13px] text-white/82 leading-relaxed whitespace-pre-line">{politicas}</p>
+                          <p className="text-[13px] text-white/82 leading-relaxed whitespace-pre-line">{h.politicasCondicoesInformacoesEspeciais}</p>
                         </div>
                       )}
-                      {links.length > 0 && (
-                        <div className="space-y-2">
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-white/40">Links da operadora</p>
-                          {links.map((link, i) => (
-                            <a key={i} href={link} target="_blank" rel="noreferrer"
-                              className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/8 px-4 py-3 text-[13px] font-medium text-[#e07b20] hover:bg-white/15 transition-colors">
-                              <ExternalLink className="h-4 w-4 shrink-0" /><span className="truncate">{link}</span>
-                            </a>
-                          ))}
-                        </div>
+                      {h.voucher && (
+                        <button type="button" onClick={() => { const win = window.open(""); if (win && h.voucher) { win.document.body.innerHTML = h.voucherTipo === "pdf" ? `<iframe src="${h.voucher}" style="width:100%;height:100%;border:none;"></iframe>` : `<img src="${h.voucher}" alt="Voucher" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`; } }}
+                          className="w-full rounded-xl border border-white/15 bg-white/8 px-4 py-3 text-[13px] font-semibold text-white/90 hover:bg-white/15 transition-colors text-center">
+                          Abrir Voucher da Hospedagem
+                        </button>
                       )}
                     </div>
                   </div>
@@ -2153,7 +2146,7 @@ export default function RoteiroOrcamento() {
                       {(diaSelecionado.atividades || []).map((atividade) => (
                         <div key={atividade.id} className="rounded-xl border border-white bg-white p-3 shadow-sm">
                           <div className="flex items-start gap-2">
-                            <span className="mt-2 inline-flex h-2.5 w-2.5 shrink-0 rounded-full bg-[#e07b20]" aria-hidden="true" />
+                            <span className="mt-2 inline-flex h-2 w-2 shrink-0 rounded-full bg-[#e07b20]" aria-hidden="true" />
                             <div className="min-w-0 flex-1">
                               <p className="text-sm leading-6 text-slate-700">
                                 {atividade.descricao || "Atividade sem descrição."}
@@ -2416,6 +2409,17 @@ export default function RoteiroOrcamento() {
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       Link do ingresso
+                    </a>
+                  )}
+                  {obterLinkExternoSeguro(e.urlMaps) && (
+                    <a
+                      href={obterLinkExternoSeguro(e.urlMaps)!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:underline flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Ver no Google Maps
                     </a>
                   )}
                   {e.voucher && (
@@ -2713,3 +2717,4 @@ export default function RoteiroOrcamento() {
     </div>
   );
 }
+

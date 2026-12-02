@@ -93,10 +93,64 @@ export class OrcamentosService {
     };
   }
 
+  private toListResponse(item: any): OrcamentoResponseDto {
+    const clone = (value: unknown) => {
+      if (value === undefined) return undefined;
+      try {
+        return JSON.parse(JSON.stringify(value));
+      } catch {
+        return value;
+      }
+    };
+
+    const compactArray = (value: unknown, compacto: (entry: any) => any) =>
+      Array.isArray(value) ? value.map((entry) => compacto(clone(entry))) : [];
+
+    const response = this.toResponse(item);
+
+    response.pacotes = compactArray(response.pacotes, (pacote) => {
+      delete pacote.voucher;
+      delete pacote.arquivo;
+      delete pacote.hospedagemFoto;
+      delete pacote.hospedagemFotos;
+      delete pacote.foto;
+      if (Array.isArray(pacote.documentos)) {
+        pacote.documentos = pacote.documentos.map((documento: any) => ({
+          ...documento,
+          arquivo: undefined,
+        }));
+      }
+      return pacote;
+    });
+
+    response.hospedagem = compactArray(response.hospedagem, (hospedagem) => {
+      delete hospedagem.voucher;
+      delete hospedagem.fotoHospedagem;
+      delete hospedagem.fotosHospedagem;
+      delete hospedagem.voucherTipo;
+      delete hospedagem.voucherNome;
+      return hospedagem;
+    });
+
+    for (const campo of ['transporte', 'restaurante', 'experiencias'] as const) {
+      (response as any)[campo] = compactArray((response as any)[campo], (entry) => {
+        delete entry.voucher;
+        delete entry.voucherTipo;
+        delete entry.voucherNome;
+        if (Array.isArray(entry.documentos)) {
+          entry.documentos = entry.documentos.map((documento: any) => ({ ...documento, arquivo: undefined }));
+        }
+        return entry;
+      });
+    }
+
+    return response;
+  }
+
   async findAll() {
     try {
       const itens = await this.orcamentosRepository.findAll();
-      return itens.map((item) => this.toResponse(item));
+      return itens.map((item) => this.toListResponse(item));
     } catch (error) {
       if (this.isSchemaDriftError(error)) {
         return [];
@@ -205,4 +259,3 @@ export class OrcamentosService {
     return { deleted: true, id: Number(removed.id) };
   }
 }
-

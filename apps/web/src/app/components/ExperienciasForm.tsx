@@ -42,6 +42,7 @@ interface Experiencia {
   nome: string;
   local: string;
   endereco: string;
+  urlMaps: string;
   tipo: string;
   data: string;
   horario: string;
@@ -182,6 +183,7 @@ function mapearRelatorioParaForm(relatorio: string) {
     "Nº de Reserva", "Número de Reserva", "Código de Reserva", "Reserva", "Localizador", "Voucher Nº", "Código", "Ref");
   const tel     = extrairCampo(relatorio, "Telefone", "WhatsApp", "Contato", "Tel", "Celular");
   const link    = extrairCampo(relatorio, "Link", "URL", "Site", "Link do Ingresso");
+  const googleMaps = extrairCampo(relatorio, "Link do Google Maps", "Google Maps", "URL do Google Maps", "Maps");
   const pol     = extrairCampoMultilinha(relatorio,
     "Política de Cancelamento", "Cancelamento", "Política de Alterações", "Reembolso");
   const tipo    = extrairCampo(relatorio, "Tipo de Experiência", "Categoria", "Tipo");
@@ -204,6 +206,7 @@ function mapearRelatorioParaForm(relatorio: string) {
     nReserva: reserva,
     telefoneOperador: tel,
     linkIngresso: link,
+    urlMaps: googleMaps,
     politicaCancelamento: pol,
     tipo,
   };
@@ -213,7 +216,7 @@ function mapearRelatorioParaForm(relatorio: string) {
 const formManualVazio = {
   nome: "", local: "", endereco: "", descricao: "", observacoes: "",
   operador: "", nomeGuia: "", nReserva: "", pontoEncontro: "",
-  telefoneOperador: "", linkIngresso: "", politicaCancelamento: "",
+  telefoneOperador: "", linkIngresso: "", urlMaps: "", politicaCancelamento: "",
 };
 
 const formDetalhesVazio = {
@@ -440,6 +443,7 @@ Formato esperado (retorne exatamente este JSON com os campos preenchidos):
   "nReserva": "",
   "telefone": "",
   "link": "",
+  "googleMaps": "",
   "politicaCancelamento": "",
   "observacoes": ""
 }
@@ -499,6 +503,7 @@ ${!temConteudo ? "- O conteúdo do arquivo não pôde ser lido; baseie a anális
               `**Nº de Reserva:** ${j.nReserva || ""}\n` +
               `**Telefone:** ${j.telefone || ""}\n` +
               `**Link:** ${j.link || ""}\n` +
+              `**Google Maps:** ${j.googleMaps || j.urlMaps || ""}\n` +
               `**Política de Cancelamento:** ${j.politicaCancelamento || ""}\n` +
               `**Observações:** ${j.observacoes || ""}`;
           } catch {
@@ -537,6 +542,7 @@ ${!temConteudo ? "- O conteúdo do arquivo não pôde ser lido; baseie a anális
       pontoEncontro:        m.pontoEncontro,
       telefoneOperador:     m.telefoneOperador,
       linkIngresso:         m.linkIngresso,
+      urlMaps:              m.urlMaps,
       politicaCancelamento: m.politicaCancelamento,
     });
 
@@ -642,7 +648,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     } finally { setCarregando(false); setBuscou(true); }
   };
 
-  // ─── voucher single-file ─────────────────────────────────────────────────
+  // ─── voucher single-file ─���─────────────────────────────────���─────────────
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
     const isPDF = file.type === "application/pdf";
@@ -665,6 +671,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     onExperienciasChange([...experiencias, {
       id: Date.now(),
       nome: selecionado.nome, local: selecionado.local, endereco: selecionado.endereco,
+      urlMaps: String(selecionado.urlMaps || ""),
       tipo: formDetalhes.tipo, data: formDetalhes.data, horario: formDetalhes.horario,
       duracao: formDetalhes.duracao, qtdPessoas: formDetalhes.qtdPessoas,
       preco: formDetalhes.preco, descricao: selecionado.descricao || "",
@@ -698,7 +705,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
               operador: formManual.operador, nomeGuia: formManual.nomeGuia,
               nReserva: formManual.nReserva, pontoEncontro: formManual.pontoEncontro,
               telefoneOperador: formManual.telefoneOperador, linkIngresso: formManual.linkIngresso,
-              politicaCancelamento: formManual.politicaCancelamento,
+              urlMaps: formManual.urlMaps, politicaCancelamento: formManual.politicaCancelamento,
               voucher: voucher?.base64 || null, voucherTipo: voucher?.tipo || null, voucherNome: voucher?.nome || "",
             }
           : exp
@@ -716,7 +723,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
         operador: formManual.operador, nomeGuia: formManual.nomeGuia,
         nReserva: formManual.nReserva, pontoEncontro: formManual.pontoEncontro,
         telefoneOperador: formManual.telefoneOperador, linkIngresso: formManual.linkIngresso,
-        politicaCancelamento: formManual.politicaCancelamento,
+        urlMaps: formManual.urlMaps, politicaCancelamento: formManual.politicaCancelamento,
         voucher: voucher?.base64 || null, voucherTipo: voucher?.tipo || null, voucherNome: voucher?.nome || "",
       }]);
     }
@@ -759,6 +766,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
       pontoEncontro: exp.pontoEncontro,
       telefoneOperador: exp.telefoneOperador,
       linkIngresso: exp.linkIngresso,
+      urlMaps: exp.urlMaps,
       politicaCancelamento: exp.politicaCancelamento,
     });
 
@@ -1324,6 +1332,12 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                     value={formManual.linkIngresso}
                     onChange={(e) => setFormManual({ ...formManual, linkIngresso: e.target.value })} className={`mt-1 ${!formManual.linkIngresso ? 'bg-yellow-50' : 'bg-white'}`} />
                 </div>
+                <div className="sm:col-span-2">
+                  <Label className="text-xs"><MapPin className="w-3 h-3 inline-block mr-0.5" />Link do Google Maps</Label>
+                  <Input placeholder="https://..."
+                    value={formManual.urlMaps}
+                    onChange={(e) => setFormManual({ ...formManual, urlMaps: e.target.value })} className={`mt-1 ${!formManual.urlMaps ? 'bg-yellow-50' : 'bg-white'}`} />
+                </div>
               </div>
 
               {/* ── Descrição e Observações ── */}
@@ -1445,6 +1459,12 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                     <a href={exp.linkIngresso} target="_blank" rel="noopener noreferrer"
                       className="text-xs text-indigo-600 hover:underline mt-0.5 block truncate">
                       <Link2 className="w-3 h-3 inline-block mr-0.5" />{exp.linkIngresso}
+                    </a>
+                  )}
+                  {exp.urlMaps && (
+                    <a href={exp.urlMaps} target="_blank" rel="noopener noreferrer"
+                      className="text-xs text-blue-600 hover:underline mt-0.5 block truncate">
+                      <MapPin className="w-3 h-3 inline-block mr-0.5" />Ver no Google Maps
                     </a>
                   )}
                   {exp.politicaCancelamento && (

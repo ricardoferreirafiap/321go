@@ -909,17 +909,21 @@ export default function Roteiros() {
 
   async function carregarOrcamentos() {
     setErro(null);
+
     try {
-      const [listaApi, lancamentos] = await Promise.all([
-        listarOrcamentos(),
-        listarLancamentosFinanceiros(),
-      ]);
+      const listaApi = await listarOrcamentos();
       setLista(listaApi);
-      setLancamentosFinanceiros(lancamentos);
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Erro ao carregar orçamentos.");
     } finally {
       setCarregando(false);
+    }
+
+    try {
+      const lancamentos = await listarLancamentosFinanceiros();
+      setLancamentosFinanceiros(lancamentos);
+    } catch {
+      // O lançamento financeiro não deve impedir a página de roteiros/vouchers de abrir.
     }
   }
 
@@ -1431,7 +1435,7 @@ export default function Roteiros() {
           ...completo,
           pacotes: Array.isArray(completo.pacotes) ? completo.pacotes : pacotes,
           voos: Array.isArray(completo.voos) ? completo.voos : voos,
-          hospedagem: Array.isArray(completo.hospedagem) ? completo.hospedagem : hospedagem,
+          hospedagem: Array.isArray(completo.hospedagem) ? completo.hospedagem : [],
           transporte: Array.isArray(completo.transporte) ? completo.transporte : transporte,
           restaurante: Array.isArray(completo.restaurante) ? completo.restaurante : restaurante,
           experiencias: Array.isArray(completo.experiencias) ? completo.experiencias : experiencias,

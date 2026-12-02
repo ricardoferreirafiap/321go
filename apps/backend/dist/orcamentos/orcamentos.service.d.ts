@@ -37,6 +37,7 @@ export declare class OrcamentosService {
     private formatDate;
     private isSchemaDriftError;
     private toResponse;
+    private toListResponse;
     findAll(): Promise<OrcamentoResponseDto[]>;
     findOne(id: number): Promise<OrcamentoResponseDto>;
     findByNumero(numero: string): Promise<OrcamentoResponseDto>;

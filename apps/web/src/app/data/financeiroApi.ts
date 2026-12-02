@@ -37,6 +37,8 @@ const API_BASE_URL = API_CONFIG.apiBase;
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 20_000);
 
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -45,9 +47,12 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         ...(options?.headers || {}),
       },
       ...options,
+      signal: controller.signal,
     });
   } catch {
     throw new Error('Não foi possível conectar ao backend. Verifique se o servidor está rodando e se a URL da API está correta.');
+  } finally {
+    window.clearTimeout(timeout);
   }
 
   const contentType = response.headers.get('content-type') || '';
