@@ -22,14 +22,14 @@ let PlaceExperiencesService = class PlaceExperiencesService {
         this.aiRepository = aiRepository;
         this.placeExperiencesRepository = placeExperiencesRepository;
     }
-    async searchExperiences(place, options = {}) {
+    async searchExperiences(place, { rodada: rodadaInput = 1, evitarNomes: evitarNomesInput = [] } = {}) {
         const normalizedPlace = String(place || '').trim();
         if (!normalizedPlace) {
             throw new common_1.BadRequestException('Parametro place e obrigatorio.');
         }
-        const rodada = Number(options?.rodada || 1);
+        const rodada = Number(rodadaInput || 1);
         const rodadaNormalizada = Number.isFinite(rodada) && rodada > 0 ? Math.floor(rodada) : 1;
-        const nomesParaEvitar = this.normalizeEvitarNomes(options?.evitarNomes);
+        const nomesParaEvitar = this.normalizeEvitarNomes(evitarNomesInput);
         const nomesParaEvitarSet = new Set(nomesParaEvitar.map((item) => this.normalizeText(item)).filter(Boolean));
         const promptLines = [
             'ROTA_EXATA_BUSCA_EXPERIENCIAS: GET /api/place-experiences?place=<place>&rodada=<n>&evitarNomes=<nome1|nome2|...>',

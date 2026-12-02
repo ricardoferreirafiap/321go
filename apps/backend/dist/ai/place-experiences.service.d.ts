@@ -10,13 +10,13 @@ export declare class PlaceExperiencesService {
     private readonly maxExperiences;
     private readonly maxPromptExperiences;
     constructor(aiRepository: AiRepository, placeExperiencesRepository: PlaceExperiencesRepository);
-    searchExperiences(place: string, options?: SearchExperiencesOptions): Promise<{
+    searchExperiences(place: string, { rodada: rodadaInput, evitarNomes: evitarNomesInput }?: SearchExperiencesOptions): Promise<{
         totalPlaces: number;
         options: ExperienceOption[];
         fallback: string;
     } | {
-        totalPlaces: any;
-        options: SearchExperiencesOptions;
+        totalPlaces: number;
+        options: ExperienceOption[];
         fallback?: undefined;
     }>;
     private buildLocalFallbackOptions;

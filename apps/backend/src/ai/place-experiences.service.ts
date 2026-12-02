@@ -17,15 +17,18 @@ export class PlaceExperiencesService {
     private readonly placeExperiencesRepository: PlaceExperiencesRepository,
   ) {}
 
-  async searchExperiences(place: string, options: SearchExperiencesOptions = {}) {
+  async searchExperiences(
+    place: string,
+    { rodada: rodadaInput = 1, evitarNomes: evitarNomesInput = [] }: SearchExperiencesOptions = {},
+  ) {
     const normalizedPlace = String(place || '').trim();
     if (!normalizedPlace) {
       throw new BadRequestException('Parametro place e obrigatorio.');
     }
 
-    const rodada = Number(options?.rodada || 1);
+    const rodada = Number(rodadaInput || 1);
     const rodadaNormalizada = Number.isFinite(rodada) && rodada > 0 ? Math.floor(rodada) : 1;
-    const nomesParaEvitar = this.normalizeEvitarNomes(options?.evitarNomes);
+    const nomesParaEvitar = this.normalizeEvitarNomes(evitarNomesInput);
     const nomesParaEvitarSet = new Set(nomesParaEvitar.map((item) => this.normalizeText(item)).filter(Boolean));
 
     const promptLines = [
