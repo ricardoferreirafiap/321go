@@ -9,7 +9,6 @@ export declare class AiRepositoryError extends Error {
     constructor(message: string, code: string, statusCode: number);
 }
 export declare class AiRepository {
-    private readonly systemPrompt;
     generateReply(provider: AiProvider, messages: AiMessage[], source?: string): Promise<string>;
     private callWonderfulAgent;
     private buildWonderfulPayload;

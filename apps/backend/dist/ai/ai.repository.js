@@ -19,12 +19,6 @@ class AiRepositoryError extends Error {
 }
 exports.AiRepositoryError = AiRepositoryError;
 let AiRepository = class AiRepository {
-    systemPrompt = [
-        'Voce e o Agente IA do PortalWeb.',
-        'Responda sempre em portugues do Brasil.',
-        'Seja objetivo, profissional e amigavel.',
-        'Ajude com produtividade, atendimento comercial, vendas e suporte.',
-    ].join(' ');
     async generateReply(provider, messages, source) {
         void provider;
         return this.callWonderfulAgent(messages, source);

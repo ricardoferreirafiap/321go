@@ -53,13 +53,6 @@ export class AiRepositoryError extends Error {
 
 @Injectable()
 export class AiRepository {
-  private readonly systemPrompt = [
-    'Voce e o Agente IA do PortalWeb.',
-    'Responda sempre em portugues do Brasil.',
-    'Seja objetivo, profissional e amigavel.',
-    'Ajude com produtividade, atendimento comercial, vendas e suporte.',
-  ].join(' ');
-
   async generateReply(provider: AiProvider, messages: AiMessage[], source?: string): Promise<string> {
     void provider;
     return this.callWonderfulAgent(messages, source);
