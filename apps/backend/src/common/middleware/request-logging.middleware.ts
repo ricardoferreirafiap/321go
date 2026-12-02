@@ -8,22 +8,47 @@ export class RequestLoggingMiddleware implements NestMiddleware {
   use(req: Request, res: Response, next: NextFunction) {
     const { method, originalUrl, ip } = req;
     const startedAt = Date.now();
+    const sourceSuffix = this.buildSourceSuffix(req);
 
-    this.logger.log(`[${method}] ${originalUrl} - ${ip || 'unknown-ip'} started`);
+    this.logger.log(`[${method}] ${originalUrl}${sourceSuffix} - ${ip || 'unknown-ip'} started`);
 
     res.on('finish', () => {
       const duration = Date.now() - startedAt;
-      this.logger.log(`[${method}] ${originalUrl} - ${res.statusCode} (${duration}ms)`);
+      this.logger.log(`[${method}] ${originalUrl}${sourceSuffix} - ${res.statusCode} (${duration}ms)`);
     });
 
     res.on('close', () => {
       if (!res.writableEnded) {
         const duration = Date.now() - startedAt;
-        this.logger.warn(`[${method}] ${originalUrl} - closed before completion (${duration}ms)`);
+        this.logger.warn(`[${method}] ${originalUrl}${sourceSuffix} - closed before completion (${duration}ms)`);
       }
     });
 
     next();
+  }
+
+  private buildSourceSuffix(req: Request): string {
+    if (!this.isAiChatRoute(req)) {
+      return '';
+    }
+
+    const source = this.extractSource(req.body);
+    return ` source=${source || 'not-informed'}`;
+  }
+
+  private isAiChatRoute(req: Request): boolean {
+    return req.method === 'POST' && /\/api\/ai\/chat\/?$/i.test(String(req.originalUrl || ''));
+  }
+
+  private extractSource(body: unknown): string {
+    if (!body || typeof body !== 'object') {
+      return '';
+    }
+
+    const source = (body as Record<string, unknown>).source;
+    return String(source || '')
+      .trim()
+      .slice(0, 120);
   }
 }
 

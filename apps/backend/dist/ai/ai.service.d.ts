@@ -11,4 +11,5 @@ export declare class AiService {
     private normalizeMessages;
     private normalizeMessageContent;
     private buildWonderfulMissingInformationReply;
+    private normalizeSource;
 }

@@ -9,9 +9,10 @@ export class AiService {
   async chat(dto: AiChatRequestDto) {
     const provider = this.resolveProvider(dto.provedor);
     const messages = this.normalizeMessages(dto.messages);
+    const source = this.normalizeSource(dto.source);
 
     try {
-      const reply = await this.aiRepository.generateReply(provider, messages);
+      const reply = await this.aiRepository.generateReply(provider, messages, source);
       return { reply, provider };
     } catch (error) {
       if (error instanceof AiRepositoryError) {
@@ -106,6 +107,11 @@ export class AiService {
     return detail
       ? `Para continuar, preciso de mais informacoes: ${detail}`
       : 'Para continuar, preciso de mais informacoes para concluir sua solicitacao.';
+  }
+
+  private normalizeSource(source?: string): string | undefined {
+    const value = String(source || '').trim();
+    return value || undefined;
   }
 }
 

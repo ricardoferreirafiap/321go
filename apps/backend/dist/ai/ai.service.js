@@ -20,8 +20,9 @@ let AiService = class AiService {
     async chat(dto) {
         const provider = this.resolveProvider(dto.provedor);
         const messages = this.normalizeMessages(dto.messages);
+        const source = this.normalizeSource(dto.source);
         try {
-            const reply = await this.aiRepository.generateReply(provider, messages);
+            const reply = await this.aiRepository.generateReply(provider, messages, source);
             return { reply, provider };
         }
         catch (error) {
@@ -96,6 +97,10 @@ let AiService = class AiService {
         return detail
             ? `Para continuar, preciso de mais informacoes: ${detail}`
             : 'Para continuar, preciso de mais informacoes para concluir sua solicitacao.';
+    }
+    normalizeSource(source) {
+        const value = String(source || '').trim();
+        return value || undefined;
     }
 };
 exports.AiService = AiService;

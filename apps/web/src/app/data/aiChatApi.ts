@@ -131,11 +131,17 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 
 export function enviarMensagemIA(
   messages: AIChatApiMessage[],
-  provedor?: "openai" | "groq" | "gemini" | "cloudflare" | "wonderful"
+  provedor?: "openai" | "groq" | "gemini" | "cloudflare" | "wonderful",
+  source?: string,
 ) {
   void provedor;
+  const normalizedSource = String(source || "").trim();
   return request<AIChatResponse>("/ai/chat", {
     method: "POST",
-    body: JSON.stringify({ messages, provedor: "wonderful" }),
+    body: JSON.stringify({
+      messages,
+      provedor: "wonderful",
+      ...(normalizedSource ? { source: normalizedSource } : {}),
+    }),
   });
 }

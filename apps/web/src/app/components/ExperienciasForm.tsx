@@ -18,7 +18,7 @@ import {
   Plus, Trash2, Search, MapPin, Star, Globe, Sparkles,
   FileText, Upload, X, Calendar, DollarSign,
   Package2, ChevronDown, ChevronUp, Link2, Phone, User,
-  Info, AlertCircle, Pencil,
+  Info, AlertCircle, Pencil, Loader2, CirclePlus,
 } from "lucide-react";
 import { buscarExperienciasDestino } from "../data/destinationsApi";
 import { enviarMensagemIA } from "../data/aiChatApi";
@@ -224,6 +224,15 @@ const formDetalhesVazio = {
   preco: 0, tipo: "", inclui: "",
 };
 
+const EXPERIENCIAS_BUSCA_CACHE_KEY = "experiencias_busca_cache_v1";
+const EXPERIENCIAS_BUSCA_CACHE_LIMIT = 30;
+
+type BuscaExperienciaCacheMap = Record<string, {
+  termoOriginal: string;
+  atualizadoEm: string;
+  itens: any[];
+}>;
+
 export default function ExperienciasForm({
   experiencias,
   onExperienciasChange,
@@ -326,6 +335,7 @@ export default function ExperienciasForm({
   const [erro, setErro] = useState("");
   const [resultados, setResultados] = useState<any[]>([]);
   const [paginaResultados, setPaginaResultados] = useState(1);
+  const [rodadaBuscaIA, setRodadaBuscaIA] = useState(1);
   const [avisoTemporario, setAvisoTemporario] = useState("");
   const [buscou, setBuscou] = useState(false);
   const [selecionado, setSelecionado] = useState<any | null>(null);
@@ -354,6 +364,44 @@ export default function ExperienciasForm({
   const [manualMinimizado, setManualMinimizado] = useState(true);
   const docFileInputRef = useRef<HTMLInputElement>(null);
   const [preenchidoComIA, setPreenchidoComIA] = useState(false);
+
+  const lerCacheBuscaExperiencias = (): BuscaExperienciaCacheMap => {
+    if (typeof window === "undefined") return {};
+    try {
+      const bruto = window.localStorage.getItem(EXPERIENCIAS_BUSCA_CACHE_KEY);
+      if (!bruto) return {};
+      const parsed = JSON.parse(bruto);
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const salvarCacheBuscaExperiencias = (termo: string, itens: any[]) => {
+    if (typeof window === "undefined") return;
+    const chaveBusca = normalizarTextoBusca(termo);
+    if (!chaveBusca || !Array.isArray(itens) || itens.length === 0) return;
+
+    const cacheAtual = lerCacheBuscaExperiencias();
+    cacheAtual[chaveBusca] = {
+      termoOriginal: termo,
+      atualizadoEm: new Date().toISOString(),
+      itens,
+    };
+
+    const entradasOrdenadas = Object.entries(cacheAtual)
+      .sort((a, b) => {
+        const dataA = new Date(String(a[1]?.atualizadoEm || "")).getTime() || 0;
+        const dataB = new Date(String(b[1]?.atualizadoEm || "")).getTime() || 0;
+        return dataB - dataA;
+      })
+      .slice(0, EXPERIENCIAS_BUSCA_CACHE_LIMIT);
+
+    window.localStorage.setItem(
+      EXPERIENCIAS_BUSCA_CACHE_KEY,
+      JSON.stringify(Object.fromEntries(entradasOrdenadas)),
+    );
+  };
 
   useEffect(() => {
     setVouchersMinimizado(documentos.length > 0);
@@ -393,8 +441,6 @@ export default function ExperienciasForm({
     setLogAnalise([...logEntries]);
     const addLog = (msg: string) => { logEntries.push(msg); setLogAnalise([...logEntries]); };
 
-    const provedores: ("openai" | "groq" | "gemini" | "wonderful")[] =
-      ["wonderful", "groq", "openai", "gemini"];
     const cap: Record<string, string> = {
       openai: "OpenAI", groq: "Groq", gemini: "Gemini",
       wonderful: "Wonderful",
@@ -458,20 +504,16 @@ Regras:
 ${!temConteudo ? "- O conteúdo do arquivo não pôde ser lido; baseie a análise no nome do arquivo." : ""}`;
 
         const tentar = (p?: "openai" | "groq" | "gemini" | "wonderful") =>
-          enviarMensagemIA([{ role: "user", content: prompt }], p);
+          enviarMensagemIA([{ role: "user", content: prompt }], p, "web:experiencias:analise_documento");
 
         try {
           let data: any;
           let provedorUsado: string | undefined;
           if (provedorIA === "automatico") {
-            for (const p of provedores) {
-              try { addLog(`Analisando "${doc.nome}" com ${cap[p]}...`); data = await tentar(p); provedorUsado = cap[p]; if (data) break; }
-              catch { addLog(`Falha no ${cap[p]}, tentando próximo...`); }
-            }
-            if (!data) {
-              addLog(`Falha ao analisar "${doc.nome}".`);
-              return { ...doc, analise: "Falha na análise com IA. Tente novamente." };
-            }
+            const p: "wonderful" = "wonderful";
+            provedorUsado = cap[p];
+            addLog(`Analisando "${doc.nome}" com ${provedorUsado}...`);
+            data = await tentar(p);
           } else {
             provedorUsado = cap[provedorIA] || provedorIA;
             addLog(`Analisando "${doc.nome}" com ${provedorUsado}...`);
@@ -567,10 +609,19 @@ ${!temConteudo ? "- O conteúdo do arquivo não pôde ser lido; baseie a anális
     return ["compr", "shopping", "outlet", "loja", "paraguai", "ciudad del este"].some((termo) => texto.includes(termo));
   };
 
-  const buscarExperienciaComIA = async (local: string): Promise<any[]> => {
-    const provedores: ("openai" | "groq" | "gemini" | "wonderful")[] =
-      ["wonderful", "groq", "openai", "gemini"];
+  type BuscaExperienciaIaOptions = {
+    rodada?: number;
+    evitarNomes?: string[];
+  };
+
+  const buscarExperienciaComIA = async (local: string, options: BuscaExperienciaIaOptions = {}): Promise<any[]> => {
+    const provedor: "wonderful" = "wonderful";
     const focoCompras = consultaIndicaCompras(local);
+    const rodada = Number(options?.rodada || 1);
+    const nomesParaEvitar = (Array.isArray(options?.evitarNomes) ? options.evitarNomes : [])
+      .map((item) => String(item || "").trim())
+      .filter(Boolean)
+      .slice(0, 30);
     const prompt = `Liste 10 opções reais e relevantes para a busca "${local}".
 
 Regras:
@@ -578,74 +629,168 @@ Regras:
 - Não invente locais genéricos sem relação com a consulta.
 - Traga endereço completo e link do Google Maps sempre que possível.
 - Responda SOMENTE com array JSON, sem texto extra.
+- Rodada da pesquisa: ${rodada}.
+${nomesParaEvitar.length > 0 ? `- Nao repita estes nomes ja exibidos: ${nomesParaEvitar.join(" | ")}.` : ""}
 
 Formato de cada item:
 {"nome":"","local":"","endereco":"","classificacao":0,"totalAvaliacoes":0,"descricao":"","priceLevel":"$$","urlMaps":""}
 
 Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha foco total no termo pesquisado."}`;
-    for (const p of provedores) {
-      try {
-        const data = await enviarMensagemIA([{ role: "user", content: prompt }], p);
-        if (!data?.reply) continue;
-        const clean = data.reply.replace(/^```json\s*/i,"").replace(/^```\s*/i,"").replace(/```\s*$/i,"").trim();
-        const parsed = JSON.parse(clean);
-        if (Array.isArray(parsed) && parsed.length > 0)
-          return parsed.slice(0, 10).map((it: any, idx: number) => ({
-            placeId: idx + 1,
-            nome: String(it?.nome || local), local: String(it?.local || local),
-            endereco: String(it?.endereco || local),
-            classificacao: Number(it?.classificacao || 4.5),
-            totalAvaliacoes: Number(it?.totalAvaliacoes || 0),
-            descricao: String(it?.descricao || ""), priceLevel: String(it?.priceLevel || "$$"),
-            urlMaps: String(it?.urlMaps || "").trim(),
-          }));
-      } catch { /* tenta próximo */ }
+    try {
+      const data = await enviarMensagemIA(
+        [{ role: "user", content: prompt }],
+        provedor,
+        "web:experiencias:busca_ia_fallback",
+      );
+      if (!data?.reply) return [];
+      const clean = data.reply.replace(/^```json\s*/i,"").replace(/^```\s*/i,"").replace(/```\s*$/i,"").trim();
+      const parsed = JSON.parse(clean);
+      if (Array.isArray(parsed) && parsed.length > 0)
+        return parsed.slice(0, 10).map((it: any, idx: number) => ({
+          placeId: idx + 1,
+          nome: String(it?.nome || local), local: String(it?.local || local),
+          endereco: String(it?.endereco || local),
+          classificacao: Number(it?.classificacao || 4.5),
+          totalAvaliacoes: Number(it?.totalAvaliacoes || 0),
+          descricao: String(it?.descricao || ""), priceLevel: String(it?.priceLevel || "$$"),
+          urlMaps: String(it?.urlMaps || "").trim(),
+        }));
+    } catch {
+      return [];
     }
     return [];
   };
 
-  const buscarExperiencia = async () => {
-    if (!busca.trim()) { setErro("Digite um local para buscar"); return; }
-    const focoCompras = consultaIndicaCompras(busca);
-    setPaginaResultados(1);
-    setCarregando(true); setErro(""); setResultados([]); setBuscou(false);
+  type BuscarExperienciaOptions = {
+    forceRefresh?: boolean;
+    rodada?: number;
+    evitarNomes?: string[];
+  };
+
+  const buscarExperiencia = async (options: BuscarExperienciaOptions = {}) => {
+    const termoBusca = busca.trim();
+    if (!termoBusca) { setErro("Digite um local para buscar"); return; }
+
+    const focoCompras = consultaIndicaCompras(termoBusca);
+    const chaveBusca = normalizarTextoBusca(termoBusca);
+    const cacheBusca = lerCacheBuscaExperiencias();
+    const cacheItem = cacheBusca[chaveBusca];
+    const forceRefresh = options?.forceRefresh === true;
+    const rodada = Number(options?.rodada || 1);
+    const nomesParaEvitar = (Array.isArray(options?.evitarNomes) ? options.evitarNomes : [])
+      .map((item) => normalizarTextoBusca(item))
+      .filter(Boolean);
+    const nomesParaEvitarSet = new Set(nomesParaEvitar);
+
+    if (!forceRefresh) {
+      setPaginaResultados(1);
+    }
+    setCarregando(true);
+    setErro("");
+    setBuscou(false);
     setMostrarManual(false); setAvisoTemporario("");
+
+    if (!forceRefresh && cacheItem?.itens?.length) {
+      setResultados(cacheItem.itens);
+      setBuscou(true);
+      setAvisoTemporario("Mostrando resultados salvos. Atualizando busca em background...");
+    } else if (!forceRefresh) {
+      setResultados([]);
+    }
+
+    let itensFinais: any[] = [];
+    let avisoBusca = "";
+    let erroBusca = "";
+    let abrirManual = false;
+
     try {
-      const resposta = await buscarExperienciasDestino(busca);
+      const resposta = await buscarExperienciasDestino(termoBusca);
       let itens = Array.isArray(resposta?.itens) ? resposta.itens : [];
 
       // Para busca de compras, prioriza sugestões do Wonderful mais aderentes ao termo.
       if (focoCompras) {
-        const iaItensCompras = await buscarExperienciaComIA(busca);
+          const iaItensCompras = await buscarExperienciaComIA(termoBusca, { rodada, evitarNomes: options?.evitarNomes });
         if (iaItensCompras.length > 0) {
-          setResultados(iaItensCompras);
-          setAvisoTemporario("Sugestões geradas por IA (Wonderful). Busca focada em compras.");
-          setCarregando(false); setBuscou(true); return;
+          itensFinais = iaItensCompras;
+          avisoBusca = "Sugestões geradas por IA (Wonderful). Busca focada em compras.";
         }
       }
 
-      if (itens.length === 0) {
-        const iaItens = await buscarExperienciaComIA(busca);
+      if (itensFinais.length === 0 && itens.length === 0) {
+        const iaItens = await buscarExperienciaComIA(termoBusca, { rodada, evitarNomes: options?.evitarNomes });
         if (iaItens.length > 0) {
-          setResultados(iaItens); setAvisoTemporario("Sugestões geradas por IA (Wonderful).");
-          setCarregando(false); setBuscou(true); return;
+          itensFinais = iaItens;
+          avisoBusca = "Sugestões geradas por IA (Wonderful).";
         }
-      } else {
-        setResultados(itens);
-        if (resposta?.fallback) setAvisoTemporario("Sugestões geradas por IA (Wonderful).");
+      } else if (itensFinais.length === 0) {
+        itensFinais = itens;
+        if (resposta?.fallback) avisoBusca = "Sugestões geradas por IA (Wonderful).";
       }
-      if (itens.length === 0) { setErro("Nenhuma experiência encontrada. Adicione manualmente ou tente outra busca."); setMostrarManual(true); }
+
+      if (itensFinais.length === 0) {
+        erroBusca = "Nenhuma experiência encontrada. Adicione manualmente ou tente outra busca.";
+        abrirManual = true;
+      }
     } catch {
       try {
-        const iaItens = await buscarExperienciaComIA(busca);
+        const iaItens = await buscarExperienciaComIA(termoBusca, { rodada, evitarNomes: options?.evitarNomes });
         if (iaItens.length > 0) {
-          setResultados(iaItens); setAvisoTemporario("Sugestões geradas por IA (Wonderful).");
-          setCarregando(false); setBuscou(true); return;
+          itensFinais = iaItens;
+          avisoBusca = "Sugestões geradas por IA (Wonderful).";
         }
       } catch { /* silencioso */ }
-      setErro("Nenhuma experiência encontrada. Adicione manualmente ou tente outra busca.");
-      setMostrarManual(true);
-    } finally { setCarregando(false); setBuscou(true); }
+
+      if (itensFinais.length === 0 && !cacheItem?.itens?.length) {
+        erroBusca = "Nenhuma experiência encontrada. Adicione manualmente ou tente outra busca.";
+        abrirManual = true;
+      }
+    } finally {
+      if (nomesParaEvitarSet.size > 0 && itensFinais.length > 0) {
+        itensFinais = itensFinais.filter((item) => {
+          const nome = normalizarTextoBusca(item?.nome);
+          return nome ? !nomesParaEvitarSet.has(nome) : true;
+        });
+      }
+
+      if (itensFinais.length > 0) {
+        setResultados(itensFinais);
+        salvarCacheBuscaExperiencias(termoBusca, itensFinais);
+        setErro("");
+      } else if (forceRefresh && resultados.length > 0) {
+        avisoBusca = "Nao encontramos novos itens diferentes nesta rodada. Tente refinar a busca.";
+        setErro("");
+      } else if (cacheItem?.itens?.length) {
+        setErro("");
+      } else if (erroBusca) {
+        setErro(erroBusca);
+      }
+
+      if (avisoBusca) {
+        setAvisoTemporario(avisoBusca);
+      }
+
+      if (abrirManual) {
+        setMostrarManual(true);
+      }
+
+      setCarregando(false);
+      setBuscou(true);
+    }
+  };
+
+  const buscarProximaPaginaComNovasPesquisas = () => {
+    const rodada = rodadaBuscaIA + 1;
+    setRodadaBuscaIA(rodada);
+
+    const nomesAtuais = resultadosRender
+      .map((item) => String(item?.nome || "").trim())
+      .filter(Boolean);
+
+    return buscarExperiencia({
+      forceRefresh: true,
+      rodada,
+      evitarNomes: nomesAtuais,
+    });
   };
 
   // ─── voucher single-file ─���─────────────────────────────────���─────────────
@@ -683,6 +828,35 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     setSelecionado(null); setFormDetalhes(formDetalhesVazio);
     setVoucher(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const adicionarExperienciaRapida = (exp: any) => {
+    onExperienciasChange([...experiencias, {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      nome: String(exp?.nome || busca || "Experiência"),
+      local: String(exp?.local || busca || ""),
+      endereco: String(exp?.endereco || ""),
+      urlMaps: String(exp?.urlMaps || ""),
+      tipo: "",
+      data: "",
+      horario: "",
+      duracao: "",
+      qtdPessoas: 1,
+      preco: 0,
+      descricao: String(exp?.descricao || ""),
+      inclui: "",
+      observacoes: "",
+      operador: "",
+      nomeGuia: "",
+      nReserva: "",
+      pontoEncontro: "",
+      telefoneOperador: "",
+      linkIngresso: "",
+      politicaCancelamento: "",
+      voucher: null,
+      voucherTipo: null,
+      voucherNome: "",
+    }]);
   };
 
   // ─── adicionar manual ────────────────────────────────────────────────────
@@ -1018,8 +1192,18 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
               const chaveAtual = `${String(exp?.placeId || "")}-${String(exp?.nome || "").trim()}`;
               const selecionadoNaLista = resultadoSelecionadoChave !== "" && chaveAtual === resultadoSelecionadoChave;
               return (
-              <button key={exp.placeId || idx} onClick={() => abrirDetalhes(exp)}
-                className={`w-full text-left p-3 border rounded-lg transition-all ${
+              <div
+                key={exp.placeId || idx}
+                role="button"
+                tabIndex={0}
+                onClick={() => abrirDetalhes(exp)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    abrirDetalhes(exp);
+                  }
+                }}
+                className={`w-full text-left p-3 border rounded-lg transition-all cursor-pointer ${
                   selecionadoNaLista
                     ? "bg-white border-indigo-500 ring-2 ring-indigo-200"
                     : "hover:bg-white hover:border-blue-500"
@@ -1046,7 +1230,18 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                       <p className="text-[11px] text-emerald-700 mt-0.5">Faixa de preço: {formatPriceLevel(exp.priceLevel)}</p>
                     )}
                   </div>
-                  <div className="text-right ml-3 flex-shrink-0">
+                  <div className="ml-3 flex-shrink-0 flex min-w-[44px] flex-col items-center justify-center gap-1 text-center">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        adicionarExperienciaRapida(exp);
+                      }}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-green-600 text-white hover:bg-green-700"
+                      title="Adicionar experiência"
+                    >
+                      <CirclePlus className="h-4 w-4" />
+                    </button>
                     {Number(exp.classificacao) > 0 && (
                       <p className="font-semibold text-indigo-600 text-sm">
                         <Star className="w-3 h-3 inline-block text-yellow-500" /> {Number(exp.classificacao).toFixed(1)}
@@ -1055,7 +1250,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                     )}
                   </div>
                 </div>
-              </button>
+              </div>
               );
             })}
           </div>
@@ -1084,6 +1279,18 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
               </Button>
             </div>
           )}
+          <div className="mt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={buscarProximaPaginaComNovasPesquisas}
+              disabled={carregando}
+              className="w-full"
+            >
+              Proxima pagina com novas pesquisas
+            </Button>
+          </div>
           <div className="mt-3 pt-3 border-t">
             <Button variant="ghost" size="sm"
               onClick={abrirFormManual}
@@ -1544,6 +1751,17 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
           Nenhuma experiência adicionada. Busque acima ou adicione manualmente.
         </div>
       )}
+
+      <AlertDialog open={carregando} onOpenChange={() => {}}>
+        <AlertDialogContent className="sm:max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center justify-center gap-2 text-center">
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+              Buscando Experiencias...
+            </AlertDialogTitle>
+          </AlertDialogHeader>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

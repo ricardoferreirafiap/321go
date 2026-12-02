@@ -13,18 +13,38 @@ let RequestLoggingMiddleware = class RequestLoggingMiddleware {
     use(req, res, next) {
         const { method, originalUrl, ip } = req;
         const startedAt = Date.now();
-        this.logger.log(`[${method}] ${originalUrl} - ${ip || 'unknown-ip'} started`);
+        const sourceSuffix = this.buildSourceSuffix(req);
+        this.logger.log(`[${method}] ${originalUrl}${sourceSuffix} - ${ip || 'unknown-ip'} started`);
         res.on('finish', () => {
             const duration = Date.now() - startedAt;
-            this.logger.log(`[${method}] ${originalUrl} - ${res.statusCode} (${duration}ms)`);
+            this.logger.log(`[${method}] ${originalUrl}${sourceSuffix} - ${res.statusCode} (${duration}ms)`);
         });
         res.on('close', () => {
             if (!res.writableEnded) {
                 const duration = Date.now() - startedAt;
-                this.logger.warn(`[${method}] ${originalUrl} - closed before completion (${duration}ms)`);
+                this.logger.warn(`[${method}] ${originalUrl}${sourceSuffix} - closed before completion (${duration}ms)`);
             }
         });
         next();
+    }
+    buildSourceSuffix(req) {
+        if (!this.isAiChatRoute(req)) {
+            return '';
+        }
+        const source = this.extractSource(req.body);
+        return ` source=${source || 'not-informed'}`;
+    }
+    isAiChatRoute(req) {
+        return req.method === 'POST' && /\/api\/ai\/chat\/?$/i.test(String(req.originalUrl || ''));
+    }
+    extractSource(body) {
+        if (!body || typeof body !== 'object') {
+            return '';
+        }
+        const source = body.source;
+        return String(source || '')
+            .trim()
+            .slice(0, 120);
     }
 };
 exports.RequestLoggingMiddleware = RequestLoggingMiddleware;

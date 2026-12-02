@@ -60,3 +60,10 @@ Configure no ambiente do backend:
 - `FRONTEND_ORIGIN=https://SEU_FRONTEND.vercel.app`
 - `FRONTEND_ORIGINS=https://SEU_FRONTEND.vercel.app,http://localhost:5173`
 - `DATABASE_URL=...`
+- `WONDERFUL_POLL_INTERVAL_MS`: intervalo padrao de polling da tarefa Wonderful (ms).
+- `WONDERFUL_TIMEOUT_MS`: timeout padrao da tarefa Wonderful (ms).
+- `WONDERFUL_MAX_ATTEMPTS`: opcional; se maior que zero, sobrescreve o calculo por timeout.
+- `WONDERFUL_POLL_INTERVAL_MS_EXPERIENCES`: intervalo de polling para chamadas de experiencias.
+- `WONDERFUL_TIMEOUT_MS_EXPERIENCES`: timeout para chamadas de experiencias.
+- `WONDERFUL_POLL_INTERVAL_MS_VOUCHER`: intervalo de polling para chamadas de voucher/analise de documento.
+- `WONDERFUL_TIMEOUT_MS_VOUCHER`: timeout para chamadas de voucher/analise de documento.

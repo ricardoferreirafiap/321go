@@ -16,6 +16,7 @@ const ai_chat_message_dto_1 = require("./ai-chat-message.dto");
 class AiChatRequestDto {
     messages;
     provedor;
+    source;
 }
 exports.AiChatRequestDto = AiChatRequestDto;
 __decorate([
@@ -30,4 +31,10 @@ __decorate([
     (0, class_validator_1.IsIn)(['wonderful']),
     __metadata("design:type", String)
 ], AiChatRequestDto.prototype, "provedor", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(120),
+    __metadata("design:type", String)
+], AiChatRequestDto.prototype, "source", void 0);
 //# sourceMappingURL=ai-chat-request.dto.js.map

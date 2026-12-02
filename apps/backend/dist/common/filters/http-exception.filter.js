@@ -30,8 +30,28 @@ let HttpExceptionFilter = class HttpExceptionFilter {
                 : undefined,
             error: typeof message === 'string' ? message : message?.message || message,
         };
-        this.logger.error(`[${req.method}] ${req.originalUrl} - ${status} - ${JSON.stringify(responseBody)}`, exception instanceof Error ? exception.stack : undefined);
+        const sourceSuffix = this.buildSourceSuffix(req);
+        this.logger.error(`[${req.method}] ${req.originalUrl}${sourceSuffix} - ${status} - ${JSON.stringify(responseBody)}`, exception instanceof Error ? exception.stack : undefined);
         res.status(status).json(responseBody);
+    }
+    buildSourceSuffix(req) {
+        if (!this.isAiChatRoute(req)) {
+            return '';
+        }
+        const source = this.extractSource(req.body);
+        return ` source=${source || 'not-informed'}`;
+    }
+    isAiChatRoute(req) {
+        return req.method === 'POST' && /\/api\/ai\/chat\/?$/i.test(String(req.originalUrl || ''));
+    }
+    extractSource(body) {
+        if (!body || typeof body !== 'object') {
+            return '';
+        }
+        const source = body.source;
+        return String(source || '')
+            .trim()
+            .slice(0, 120);
     }
 };
 exports.HttpExceptionFilter = HttpExceptionFilter;

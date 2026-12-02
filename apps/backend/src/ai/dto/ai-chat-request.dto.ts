@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsIn, IsOptional, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsIn, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 import { AiChatMessageDto } from './ai-chat-message.dto';
 
 export class AiChatRequestDto {
@@ -12,5 +12,10 @@ export class AiChatRequestDto {
   @IsOptional()
   @IsIn(['wonderful'])
   provedor?: 'wonderful';
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  source?: string;
 }
 

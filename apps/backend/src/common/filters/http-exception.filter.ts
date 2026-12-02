@@ -39,12 +39,38 @@ export class HttpExceptionFilter implements ExceptionFilter {
       error: typeof message === 'string' ? message : (message as any)?.message || message,
     };
 
+    const sourceSuffix = this.buildSourceSuffix(req);
+
     this.logger.error(
-      `[${req.method}] ${req.originalUrl} - ${status} - ${JSON.stringify(responseBody)}`,
+      `[${req.method}] ${req.originalUrl}${sourceSuffix} - ${status} - ${JSON.stringify(responseBody)}`,
       exception instanceof Error ? exception.stack : undefined,
     );
 
     res.status(status).json(responseBody);
+  }
+
+  private buildSourceSuffix(req: Request): string {
+    if (!this.isAiChatRoute(req)) {
+      return '';
+    }
+
+    const source = this.extractSource(req.body);
+    return ` source=${source || 'not-informed'}`;
+  }
+
+  private isAiChatRoute(req: Request): boolean {
+    return req.method === 'POST' && /\/api\/ai\/chat\/?$/i.test(String(req.originalUrl || ''));
+  }
+
+  private extractSource(body: unknown): string {
+    if (!body || typeof body !== 'object') {
+      return '';
+    }
+
+    const source = (body as Record<string, unknown>).source;
+    return String(source || '')
+      .trim()
+      .slice(0, 120);
   }
 }
 

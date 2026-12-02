@@ -25,9 +25,9 @@ let AiRepository = class AiRepository {
         'Seja objetivo, profissional e amigavel.',
         'Ajude com produtividade, atendimento comercial, vendas e suporte.',
     ].join(' ');
-    async generateReply(provider, messages) {
+    async generateReply(provider, messages, source) {
         void provider;
-        return this.callWonderfulAgent(messages);
+        return this.callWonderfulAgent(messages, source);
     }
     async callOpenAiCompatible(config, messages) {
         const providerKey = config.provider.toUpperCase();
@@ -87,7 +87,7 @@ let AiRepository = class AiRepository {
         }
         return `${normalizedScheme} ${apiKey}`;
     }
-    async callWonderfulAgent(messages) {
+    async callWonderfulAgent(messages, source) {
         const webhookUrl = (process.env.WONDERFUL_WEBHOOK_URL || '').trim();
         const webhookSecret = (process.env.WONDERFUL_WEBHOOK_SECRET || '').trim();
         const baseUrl = (process.env.WONDERFUL_BASE_URL || '').trim().replace(/\/+$/g, '');
@@ -96,7 +96,8 @@ let AiRepository = class AiRepository {
         if (!webhookUrl || !webhookSecret || !baseUrl || !apiKey || !workspaceId) {
             throw new AiRepositoryError('Configuracao da Wonderful incompleta. Verifique WONDERFUL_WEBHOOK_URL, WONDERFUL_WEBHOOK_SECRET, WONDERFUL_BASE_URL, WONDERFUL_API_KEY e WONDERFUL_WORKSPACE_ID.', 'WONDERFUL_CONFIG_MISSING', 500);
         }
-        const payload = this.buildWonderfulPayload(messages);
+        const payload = this.buildWonderfulPayload(messages, source);
+        const timingProfile = this.resolveWonderfulTimingProfile(source, payload);
         let createResponse;
         try {
             createResponse = await fetch(webhookUrl, {
@@ -119,8 +120,8 @@ let AiRepository = class AiRepository {
         if (!taskId) {
             throw new AiRepositoryError('Wonderful nao retornou o id da tarefa.', 'WONDERFUL_INVALID_RESPONSE', 502);
         }
-        const pollIntervalMs = this.resolveWonderfulPollIntervalMs();
-        const maxAttempts = this.resolveWonderfulMaxAttempts(pollIntervalMs);
+        const pollIntervalMs = this.resolveWonderfulPollIntervalMs(timingProfile.pollIntervalEnvKey);
+        const maxAttempts = this.resolveWonderfulMaxAttempts(pollIntervalMs, timingProfile.timeoutEnvKey);
         const taskUrl = `${baseUrl}/api/v1/tasks/${encodeURIComponent(taskId)}`;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
             if (attempt > 0) {
@@ -160,35 +161,42 @@ let AiRepository = class AiRepository {
             if (status === 'failed' || status === 'cancelled' || status === 'error') {
                 const task = taskParsed.json?.data?.task;
                 const reason = this.extractWonderfulFailureReason(task);
+                const parsedReasonSummary = this.parseWonderfulSummary(reason);
+                if (String(parsedReasonSummary?.status || '').toLowerCase() === 'missing_information') {
+                    const details = this.normalizeMissingInformation(parsedReasonSummary?.missing_information);
+                    throw new AiRepositoryError(`A Wonderful solicitou mais informacoes: ${details || 'dados obrigatorios ausentes.'}`, 'WONDERFUL_MISSING_INFORMATION', 400);
+                }
                 const detail = reason ? ` Detalhe: ${reason}` : '';
                 throw new AiRepositoryError(`A tarefa da Wonderful falhou.${detail}`, 'WONDERFUL_REQUEST_FAILED', 502);
             }
         }
         throw new AiRepositoryError('Tempo limite ao aguardar resposta da Wonderful.', 'WONDERFUL_TIMEOUT', 504);
     }
-    buildWonderfulPayload(messages) {
+    buildWonderfulPayload(messages, technicalSource) {
         const userMessages = messages.filter((message) => message.role === 'user').map((message) => message.content);
-        const source = userMessages[userMessages.length - 1] || messages[messages.length - 1]?.content || '';
-        if (this.isVoucherAnalysisPrompt(source)) {
+        const promptSource = userMessages[userMessages.length - 1] || messages[messages.length - 1]?.content || '';
+        const payloadSource = this.normalizePayloadSource(technicalSource);
+        if (this.isVoucherAnalysisPrompt(promptSource)) {
             return {
                 tipoSolicitacao: 'analise_voucher',
                 formatoResposta: 'json',
-                prompt: source,
+                prompt: promptSource,
+                ...(payloadSource ? { source: payloadSource } : {}),
             };
         }
-        const buscaRestaurante = this.extractLineValue(source, /BUSCA_RESTAURANTE\s*:\s*(.+)/i);
+        const buscaRestaurante = this.extractLineValue(promptSource, /BUSCA_RESTAURANTE\s*:\s*(.+)/i);
         if (buscaRestaurante) {
-            const tipoCozinha = this.extractLineValue(source, /COZINHA\s*:\s*(.+)/i) || 'nao informada';
-            const faixaPreco = this.extractLineValue(source, /FAIXA_PRECO\s*:\s*(.+)/i) || 'nao informada';
-            const referenciaExplita = this.extractLineValue(source, /REFERENCIA_RESTAURANTE\s*:\s*(.+)/i);
+            const tipoCozinha = this.extractLineValue(promptSource, /COZINHA\s*:\s*(.+)/i) || 'nao informada';
+            const faixaPreco = this.extractLineValue(promptSource, /FAIXA_PRECO\s*:\s*(.+)/i) || 'nao informada';
+            const referenciaExplita = this.extractLineValue(promptSource, /REFERENCIA_RESTAURANTE\s*:\s*(.+)/i);
             const referenciaRestaurante = referenciaExplita || this.extractRestaurantReference(buscaRestaurante) || 'nao informada';
             const modoBusca = referenciaRestaurante !== 'nao informada' ? 'nome-restaurante' : 'local-cidade';
-            const diasBuscaRaw = this.extractLineValue(source, /\b(\d+)\s*dias?\b|dias?\s*[:=]\s*(\d+)/i, true);
+            const diasBuscaRaw = this.extractLineValue(promptSource, /\b(\d+)\s*dias?\b|dias?\s*[:=]\s*(\d+)/i, true);
             const diasBusca = diasBuscaRaw ? Number(diasBuscaRaw) : 1;
             return {
                 perfil: {
                     estilo: 'roteiro gastronomico',
-                    orcamento: this.mapPriceRangeToBudget(faixaPreco) || this.detectBudget(source),
+                    orcamento: this.mapPriceRangeToBudget(faixaPreco) || this.detectBudget(promptSource),
                     viajantes: 'casal',
                 },
                 destino: buscaRestaurante,
@@ -200,16 +208,17 @@ let AiRepository = class AiRepository {
                     modoBusca,
                     consultaOriginal: buscaRestaurante,
                 },
+                ...(payloadSource ? { source: payloadSource } : {}),
             };
         }
-        const buscaExperiencias = this.extractLineValue(source, /BUSCA_EXPERIENCIAS?\s*:\s*(.+)/i);
+        const buscaExperiencias = this.extractLineValue(promptSource, /BUSCA_EXPERIENCIAS?\s*:\s*(.+)/i);
         if (buscaExperiencias) {
-            const referenciaAtracao = this.extractLineValue(source, /REFERENCIA_ATRACAO\s*:\s*(.+)/i);
+            const referenciaAtracao = this.extractLineValue(promptSource, /REFERENCIA_ATRACAO\s*:\s*(.+)/i);
             return {
                 perfil: {
                     estilo: 'experiencias turisticas',
-                    orcamento: this.detectBudget(source),
-                    viajantes: this.detectTravelers(source),
+                    orcamento: this.detectBudget(promptSource),
+                    viajantes: this.detectTravelers(promptSource),
                 },
                 destino: buscaExperiencias,
                 dias: 1,
@@ -218,21 +227,30 @@ let AiRepository = class AiRepository {
                     referenciaAtracao: referenciaAtracao || 'nao informada',
                     consultaOriginal: buscaExperiencias,
                 },
+                ...(payloadSource ? { source: payloadSource } : {}),
             };
         }
-        const destino = this.extractWonderfulDestination(source);
-        const diasRaw = this.extractLineValue(source, /\b(\d+)\s*dias?\b|dias?\s*[:=]\s*(\d+)/i, true);
+        const destino = this.extractWonderfulDestination(promptSource);
+        const diasRaw = this.extractLineValue(promptSource, /\b(\d+)\s*dias?\b|dias?\s*[:=]\s*(\d+)/i, true);
         const dias = diasRaw ? Number(diasRaw) : null;
-        const perfil = this.extractBlockValue(source, /-\s*Perfil da viagem selecionado:\s*([\s\S]*?)(?:\n\s*-\s*Diretrizes adicionais|$)/i);
+        const perfil = this.extractBlockValue(promptSource, /-\s*Perfil da viagem selecionado:\s*([\s\S]*?)(?:\n\s*-\s*Diretrizes adicionais|$)/i);
         return {
             perfil: {
                 estilo: perfil || 'nao informado',
-                orcamento: this.detectBudget(source),
-                viajantes: this.detectTravelers(source),
+                orcamento: this.detectBudget(promptSource),
+                viajantes: this.detectTravelers(promptSource),
             },
             destino: destino || 'nao informado',
             dias: Number.isFinite(dias) && dias > 0 ? dias : 3,
+            ...(payloadSource ? { source: payloadSource } : {}),
         };
+    }
+    normalizePayloadSource(source) {
+        const normalized = String(source || '')
+            .trim()
+            .replace(/\s+/g, '_')
+            .slice(0, 120);
+        return normalized;
     }
     isVoucherAnalysisPrompt(source) {
         const normalized = String(source || '')
@@ -422,20 +440,48 @@ let AiRepository = class AiRepository {
     sleep(ms) {
         return new Promise((resolve) => setTimeout(resolve, ms));
     }
-    resolveWonderfulPollIntervalMs() {
-        const raw = Number(process.env.WONDERFUL_POLL_INTERVAL_MS || 2000);
+    resolveWonderfulPollIntervalMs(profileEnvKey) {
+        const profileRaw = profileEnvKey ? Number(process.env[profileEnvKey] || 0) : 0;
+        const raw = profileRaw > 0 ? profileRaw : Number(process.env.WONDERFUL_POLL_INTERVAL_MS || 2000);
         if (!Number.isFinite(raw))
             return 2000;
         return Math.min(10000, Math.max(1000, Math.floor(raw)));
     }
-    resolveWonderfulMaxAttempts(intervalMs) {
+    resolveWonderfulMaxAttempts(intervalMs, timeoutProfileEnvKey) {
         const raw = Number(process.env.WONDERFUL_MAX_ATTEMPTS || 0);
         if (Number.isFinite(raw) && raw > 0) {
             return Math.max(1, Math.floor(raw));
         }
-        const timeoutMsRaw = Number(process.env.WONDERFUL_TIMEOUT_MS || 30000);
+        const timeoutProfileRaw = timeoutProfileEnvKey ? Number(process.env[timeoutProfileEnvKey] || 0) : 0;
+        const timeoutMsRaw = timeoutProfileRaw > 0 ? timeoutProfileRaw : Number(process.env.WONDERFUL_TIMEOUT_MS || 30000);
         const timeoutMs = Number.isFinite(timeoutMsRaw) && timeoutMsRaw > 0 ? Math.floor(timeoutMsRaw) : 30000;
         return Math.max(1, Math.ceil(timeoutMs / intervalMs));
+    }
+    resolveWonderfulTimingProfile(source, payload) {
+        const normalizedSource = String(source || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+        const requestType = String(payload?.tipoSolicitacao || '').toLowerCase();
+        if (requestType === 'analise_voucher' ||
+            normalizedSource.includes('voucher') ||
+            normalizedSource.includes('analise_documento')) {
+            return {
+                profile: 'voucher',
+                pollIntervalEnvKey: 'WONDERFUL_POLL_INTERVAL_MS_VOUCHER',
+                timeoutEnvKey: 'WONDERFUL_TIMEOUT_MS_VOUCHER',
+            };
+        }
+        if (normalizedSource.includes('place-experiences') ||
+            normalizedSource.includes('experiencias') ||
+            normalizedSource.includes('busca_ia_fallback')) {
+            return {
+                profile: 'experiences',
+                pollIntervalEnvKey: 'WONDERFUL_POLL_INTERVAL_MS_EXPERIENCES',
+                timeoutEnvKey: 'WONDERFUL_TIMEOUT_MS_EXPERIENCES',
+            };
+        }
+        return { profile: 'default' };
     }
     async callGemini(messages) {
         const apiKey = process.env.GEMINI_API_KEY;
