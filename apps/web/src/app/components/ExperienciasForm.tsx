@@ -245,6 +245,22 @@ export default function ExperienciasForm({
       .toLowerCase()
       .trim();
 
+  const limparNomeComTermoBusca = (nome: unknown, termoBusca: string): string => {
+    const nomeOriginal = String(nome || "").trim();
+    const termoOriginal = String(termoBusca || "").trim();
+    if (!nomeOriginal || !termoOriginal) {
+      return nomeOriginal;
+    }
+
+    const escapedTerm = termoOriginal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const semSufixo = nomeOriginal
+      .replace(new RegExp(`\\s+(?:em|de|para)\\s+${escapedTerm}\\s*$`, "i"), "")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+
+    return semSufixo || nomeOriginal;
+  };
+
   const filtrarResultadosNaoGenericos = (lista: any[]) => {
     const buscaNormalizada = normalizarTextoBusca(busca);
     const tokensIgnorados = new Set([
@@ -648,7 +664,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
       if (Array.isArray(parsed) && parsed.length > 0)
         return parsed.slice(0, 10).map((it: any, idx: number) => ({
           placeId: idx + 1,
-          nome: String(it?.nome || local), local: String(it?.local || local),
+          nome: limparNomeComTermoBusca(it?.nome || local, local), local: String(it?.local || local),
           endereco: String(it?.endereco || local),
           classificacao: Number(it?.classificacao || 4.5),
           totalAvaliacoes: Number(it?.totalAvaliacoes || 0),
@@ -705,7 +721,10 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
 
     try {
       const resposta = await buscarExperienciasDestino(termoBusca);
-      let itens = Array.isArray(resposta?.itens) ? resposta.itens : [];
+      let itens = (Array.isArray(resposta?.itens) ? resposta.itens : []).map((item) => ({
+        ...item,
+        nome: limparNomeComTermoBusca(item?.nome, termoBusca),
+      }));
 
       // Para busca de compras, prioriza sugestões do Wonderful mais aderentes ao termo.
       if (focoCompras) {
@@ -1225,10 +1244,6 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                         </a>
                       </p>
                     )}
-                    {exp.descricao && <p className="text-xs text-gray-400 mt-0.5 line-clamp-2">{exp.descricao}</p>}
-                    {formatPriceLevel(exp.priceLevel) && (
-                      <p className="text-[11px] text-emerald-700 mt-0.5">Faixa de preço: {formatPriceLevel(exp.priceLevel)}</p>
-                    )}
                   </div>
                   <div className="ml-3 flex-shrink-0 flex min-w-[44px] flex-col items-center justify-center gap-1 text-center">
                     <button
@@ -1242,12 +1257,6 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                     >
                       <CirclePlus className="h-4 w-4" />
                     </button>
-                    {Number(exp.classificacao) > 0 && (
-                      <p className="font-semibold text-indigo-600 text-sm">
-                        <Star className="w-3 h-3 inline-block text-yellow-500" /> {Number(exp.classificacao).toFixed(1)}
-                        {Number(exp.totalAvaliacoes) > 0 && <span className="text-xs text-gray-400 font-normal"> ({Number(exp.totalAvaliacoes)})</span>}
-                      </p>
-                    )}
                   </div>
                 </div>
               </div>

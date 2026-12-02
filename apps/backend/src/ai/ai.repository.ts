@@ -7,32 +7,6 @@ export type AiMessage = {
   content: string;
 };
 
-type OpenAiLikeResponse = {
-  choices?: Array<{
-    message?: {
-      content?: string | Array<{ type?: string; text?: string }>;
-    };
-  }>;
-  error?: {
-    message?: string;
-    code?: string;
-  };
-};
-
-type GeminiResponse = {
-  candidates?: Array<{
-    content?: {
-      parts?: Array<{
-        text?: string;
-      }>;
-    };
-  }>;
-  error?: {
-    message?: string;
-    code?: number | string;
-  };
-};
-
 type WonderfulWebhookCreateResponse = {
   data?: {
     id?: string;
@@ -89,92 +63,6 @@ export class AiRepository {
   async generateReply(provider: AiProvider, messages: AiMessage[], source?: string): Promise<string> {
     void provider;
     return this.callWonderfulAgent(messages, source);
-  }
-
-  private async callOpenAiCompatible(
-    config: {
-      provider: AiProvider;
-      apiKey?: string;
-      model: string;
-      baseUrl: string;
-      endpointPath?: string;
-      authHeaderName?: string;
-      authScheme?: string;
-    },
-    messages: AiMessage[],
-  ): Promise<string> {
-    const providerKey = config.provider.toUpperCase();
-
-    if (!config.apiKey) {
-      const code = config.provider === 'openai' ? 'OPENAI_KEY_MISSING' : `${providerKey}_KEY_MISSING`;
-      throw new AiRepositoryError(`${providerKey}_API_KEY nao configurada.`, code, 400);
-    }
-
-    if (!config.baseUrl) {
-      throw new AiRepositoryError(`Base URL do provedor ${config.provider} nao configurada.`, 'AI_BASE_URL_MISSING', 500);
-    }
-
-    const endpointPath = config.endpointPath || '/chat/completions';
-    const normalizedPath = endpointPath.startsWith('/') ? endpointPath : `/${endpointPath}`;
-    const endpoint = config.baseUrl.replace(/\/+$/g, '') + normalizedPath;
-    const authHeaderName = (config.authHeaderName || 'Authorization').trim() || 'Authorization';
-    const authHeaderValue = this.buildAuthHeaderValue(config.apiKey, config.authScheme);
-
-    const body = {
-      model: config.model,
-      temperature: 0.4,
-      messages: [{ role: 'system', content: this.systemPrompt }, ...messages],
-    };
-
-    let response: Response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          [authHeaderName]: authHeaderValue,
-          ...(config.provider === 'wonderful' ? { 'x-api-key': config.apiKey } : {}),
-        },
-        body: JSON.stringify(body),
-      });
-    } catch {
-      throw new AiRepositoryError('Falha ao conectar ao provedor de IA.', 'AI_PROVIDER_UNAVAILABLE', 502);
-    }
-
-    const parsed = await this.readPayload<OpenAiLikeResponse>(response);
-
-    if (!response.ok) {
-      throw this.mapOpenAiLikeError(
-        config.provider,
-        response.status,
-        parsed.json?.error?.message || parsed.text,
-        parsed.json?.error?.code,
-      );
-    }
-
-    const rawContent = parsed.json?.choices?.[0]?.message?.content;
-    const content =
-      typeof rawContent === 'string'
-        ? rawContent
-        : Array.isArray(rawContent)
-          ? rawContent
-              .map((part) => (part && part.type === 'text' && typeof part.text === 'string' ? part.text : ''))
-              .join('')
-          : '';
-
-    if (!content.trim()) {
-      throw new AiRepositoryError('Resposta vazia do provedor de IA.', 'AI_EMPTY_RESPONSE', 502);
-    }
-
-    return content;
-  }
-
-  private buildAuthHeaderValue(apiKey: string, authScheme?: string): string {
-    const normalizedScheme = (authScheme || '').trim();
-    if (!normalizedScheme || /^(none|raw)$/i.test(normalizedScheme)) {
-      return String(apiKey);
-    }
-    return `${normalizedScheme} ${apiKey}`;
   }
 
   private async callWonderfulAgent(messages: AiMessage[], source?: string): Promise<string> {
@@ -382,11 +270,10 @@ export class AiRepository {
   }
 
   private normalizePayloadSource(source?: string): string {
-    const normalized = String(source || '')
+    return String(source || '')
       .trim()
       .replace(/\s+/g, '_')
       .slice(0, 120);
-    return normalized;
   }
 
   private isVoucherAnalysisPrompt(source: string): boolean {
@@ -654,52 +541,6 @@ export class AiRepository {
     return { profile: 'default' };
   }
 
-  private async callGemini(messages: AiMessage[]): Promise<string> {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      throw new AiRepositoryError('GEMINI_API_KEY nao configurada.', 'GEMINI_KEY_MISSING', 400);
-    }
-
-    const model = process.env.GEMINI_MODEL || 'gemini-1.5-flash';
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-    const prompt = [
-      this.systemPrompt,
-      ...messages.map((message) => `${message.role}: ${message.content}`),
-    ].join('\n');
-
-    let response: Response;
-    try {
-      response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.4 },
-        }),
-      });
-    } catch {
-      throw new AiRepositoryError('Falha ao conectar ao provedor Gemini.', 'AI_PROVIDER_UNAVAILABLE', 502);
-    }
-
-    const parsed = await this.readPayload<GeminiResponse>(response);
-
-    if (!response.ok) {
-      throw new AiRepositoryError(
-        parsed.json?.error?.message || parsed.text || 'Falha na chamada Gemini.',
-        'GEMINI_REQUEST_FAILED',
-        response.status,
-      );
-    }
-
-    const content = parsed.json?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
-    if (!content.trim()) {
-      throw new AiRepositoryError('Resposta vazia do Gemini.', 'AI_EMPTY_RESPONSE', 502);
-    }
-
-    return content;
-  }
-
   private async readPayload<T>(response: Response): Promise<{ json: T | null; text: string }> {
     const raw = await response.text();
     if (!raw) {
@@ -713,33 +554,5 @@ export class AiRepository {
     }
   }
 
-  private mapOpenAiLikeError(
-    provider: AiProvider,
-    status: number,
-    providerMessage?: string,
-    providerCode?: string,
-  ): AiRepositoryError {
-    const message = providerMessage || `Erro no provedor ${provider}.`;
-
-    if (provider === 'openai') {
-      if (status === 401) {
-        return new AiRepositoryError(message, 'OPENAI_INVALID_KEY', 401);
-      }
-      if (status === 429) {
-        if ((providerCode || '').toLowerCase().includes('insufficient_quota')) {
-          return new AiRepositoryError(message, 'OPENAI_QUOTA_EXCEEDED', 429);
-        }
-        return new AiRepositoryError(message, 'OPENAI_RATE_LIMIT', 429);
-      }
-      if (status === 404 && /model/i.test(message)) {
-        return new AiRepositoryError(message, 'OPENAI_MODEL_NOT_FOUND', 404);
-      }
-      if (status >= 500) {
-        return new AiRepositoryError(message, 'OPENAI_TIMEOUT', 502);
-      }
-    }
-
-    return new AiRepositoryError(message, `${provider.toUpperCase()}_REQUEST_FAILED`, status || 502);
-  }
 }
 

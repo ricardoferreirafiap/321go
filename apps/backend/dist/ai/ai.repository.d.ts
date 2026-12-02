@@ -11,8 +11,6 @@ export declare class AiRepositoryError extends Error {
 export declare class AiRepository {
     private readonly systemPrompt;
     generateReply(provider: AiProvider, messages: AiMessage[], source?: string): Promise<string>;
-    private callOpenAiCompatible;
-    private buildAuthHeaderValue;
     private callWonderfulAgent;
     private buildWonderfulPayload;
     private normalizePayloadSource;
@@ -33,7 +31,5 @@ export declare class AiRepository {
     private resolveWonderfulPollIntervalMs;
     private resolveWonderfulMaxAttempts;
     private resolveWonderfulTimingProfile;
-    private callGemini;
     private readPayload;
-    private mapOpenAiLikeError;
 }
