@@ -9,7 +9,7 @@ interface AIChatProps {
 }
 
 const initialMessages = [
-  { sender: 'ai', text: 'Olá! Sou seu assistente de IA. Como posso ajudar a planejar sua próxima viagem?' },
+  { sender: 'ai', text: 'Olá! Sou seu Agente de Viagens 321Go' },
 ];
 
 export default function AIChat({ setAiChatOpen }: AIChatProps) {
@@ -32,7 +32,7 @@ export default function AIChat({ setAiChatOpen }: AIChatProps) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Bot className="w-6 h-6 text-blue-600" />
-          <h3 className="font-semibold text-lg text-gray-900">Agente IA</h3>
+          <h3 className="font-semibold text-lg text-gray-900">Agente 321Go</h3>
         </div>
         <Button variant="ghost" size="icon" onClick={() => setAiChatOpen(false)} className="h-8 w-8 text-gray-500 hover:text-gray-800" title="Minimizar painel">
           <PanelLeftClose className="w-5 h-5" />

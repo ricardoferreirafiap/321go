@@ -42,7 +42,8 @@ let HttpExceptionFilter = class HttpExceptionFilter {
         return ` source=${source || 'not-informed'}`;
     }
     isAiChatRoute(req) {
-        return req.method === 'POST' && /\/api\/ai\/chat\/?$/i.test(String(req.originalUrl || ''));
+        return (req.method === 'POST' &&
+            /\/api\/ai(?:\/(chat|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || '')));
     }
     extractSource(body) {
         if (!body || typeof body !== 'object') {

@@ -27,6 +27,12 @@ interface AIChatResponse {
   reply: string;
 }
 
+interface AIConversationalResponse {
+  saudacao: string;
+  reply: string;
+  provider: "wonderful";
+}
+
 interface AIChatErrorResponse {
   error?: string;
   code?: string;
@@ -141,6 +147,19 @@ export function enviarMensagemIA(
     body: JSON.stringify({
       messages,
       provedor: "wonderful",
+      ...(normalizedSource ? { source: normalizedSource } : {}),
+    }),
+  });
+}
+
+export function enviarMensagemIAConversacional(mensagem: string, source?: string) {
+  const normalizedMessage = String(mensagem || "").trim();
+  const normalizedSource = String(source || "").trim();
+
+  return request<AIConversationalResponse>("/ai", {
+    method: "POST",
+    body: JSON.stringify({
+      mensagem: normalizedMessage,
       ...(normalizedSource ? { source: normalizedSource } : {}),
     }),
   });

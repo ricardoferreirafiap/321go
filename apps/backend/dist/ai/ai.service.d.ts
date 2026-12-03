@@ -1,5 +1,7 @@
 import { AiChatRequestDto } from './dto/ai-chat-request.dto';
 import { AiProvider, AiRepository } from './ai.repository';
+import { WonderfulConversationRequestDto } from './dto/wonderful-conversation-request.dto';
+import { WonderfulConversationResponseDto } from './dto/wonderful-conversation-response.dto';
 export declare class AiService {
     private readonly aiRepository;
     constructor(aiRepository: AiRepository);
@@ -7,9 +9,17 @@ export declare class AiService {
         reply: string;
         provider: AiProvider;
     }>;
+    conversarComWonderful(dto: WonderfulConversationRequestDto): Promise<WonderfulConversationResponseDto>;
     private resolveProvider;
     private normalizeMessages;
+    private extractLastUserMessage;
     private normalizeMessageContent;
     private buildWonderfulMissingInformationReply;
     private normalizeSource;
+    private normalizeConversationMessage;
+    private buildWonderfulConversationPrompt;
+    private buildConversationalTravelFollowUp;
+    private extractTravelContext;
+    private hasLikelyDestination;
+    private rethrowAiError;
 }

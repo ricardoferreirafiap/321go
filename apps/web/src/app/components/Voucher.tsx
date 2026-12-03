@@ -1853,19 +1853,21 @@ Clima:`;
   if (tela === "form") {
     return (
         <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
-          <div className="flex items-center gap-3 mb-6 flex-wrap relative">
-            {form.cliente && (
-              <span className="text-2xl font-bold text-indigo-700">{form.cliente}</span>
-            )}
-            {!editando && <h2 className="text-xl font-bold text-gray-900">Novo Orçamento</h2>}
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              {form.cliente && (
+                <span className="block truncate text-2xl font-bold text-indigo-700">{form.cliente}</span>
+              )}
+              {!editando && <h2 className="text-xl font-bold text-gray-900">Novo Orçamento</h2>}
+            </div>
 
             {/* Save/Exit button - starts as Sair and only changes to save when the form is dirty */}
-            <div className="ml-auto">
+            <div className="w-full sm:w-auto">
               <Button
                 type="button"
                 onClick={houveAlteracoes ? abrirModalSalvar : voltar}
                 disabled={salvando}
-                className={houveAlteracoes ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-gray-600 hover:bg-gray-700 text-white"}
+                className={`w-full sm:w-auto ${houveAlteracoes ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-gray-600 hover:bg-gray-700 text-white"}`}
               >
                 {houveAlteracoes ? (
                   <>
@@ -2080,38 +2082,42 @@ Clima:`;
                                     className="mt-1 min-h-40 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                 />
                               </div>
-                              <div className="flex justify-between items-center mb-2 gap-3">
-                                <Label htmlFor="roteiro-texto">Roteiro</Label>
-                                <div className="flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1.5">
-                                  <span className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600">IA</span>
-                                  <span className="text-xs font-medium text-indigo-700">{iaRoteiroExibida}</span>
+                              <div className="mb-2 space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                  <Label htmlFor="roteiro-texto">Roteiro</Label>
+                                  <div className="flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1.5">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600">IA</span>
+                                    <span className="text-xs font-medium text-indigo-700">{iaRoteiroExibida}</span>
+                                  </div>
                                 </div>
-                                <select
-                                  value={provedorRoteiroIA}
-                                  onChange={(e) => {
-                                    const valor = e.target.value as typeof provedorRoteiroIA;
-                                    setProvedorRoteiroIA(valor);
-                                    setIaRoteiroExibida(nomesProvedorIA[valor]);
-                                  }}
-                                  className="px-3 py-1.5 text-sm border border-indigo-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                                  disabled={gerandoRoteiro}
-                                >
-                                  <option value="automatico">Automático</option>
-                                  <option value="gemini">Gemini</option>
-                                  <option value="groq">Groq</option>
-                                  <option value="openai">OpenAI</option>
-                                  <option value="wonderful">Wonderful</option>
-                                </select>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={gerarRoteiroComIA}
+                                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+                                  <select
+                                    value={provedorRoteiroIA}
+                                    onChange={(e) => {
+                                      const valor = e.target.value as typeof provedorRoteiroIA;
+                                      setProvedorRoteiroIA(valor);
+                                      setIaRoteiroExibida(nomesProvedorIA[valor]);
+                                    }}
+                                    className="h-9 w-full rounded-md border border-indigo-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:w-auto"
                                     disabled={gerandoRoteiro}
-                                    className="flex items-center gap-2 text-indigo-600 border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
-                                >
-                                  <Sparkles className={`w-4 h-4 ${gerandoRoteiro ? 'animate-spin' : ''}`} /> {gerandoRoteiro ? 'Gerando...' : 'Analisar IA'}
-                                </Button>
+                                  >
+                                    <option value="automatico">Automático</option>
+                                    <option value="gemini">Gemini</option>
+                                    <option value="groq">Groq</option>
+                                    <option value="openai">OpenAI</option>
+                                    <option value="wonderful">Wonderful</option>
+                                  </select>
+                                  <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={gerarRoteiroComIA}
+                                      disabled={gerandoRoteiro}
+                                      className="w-full items-center gap-2 border-indigo-300 text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700 sm:w-auto"
+                                  >
+                                    <Sparkles className={`w-4 h-4 ${gerandoRoteiro ? 'animate-spin' : ''}`} /> {gerandoRoteiro ? 'Gerando...' : 'Analisar IA'}
+                                  </Button>
+                                </div>
                               </div>
                               <RoteiroForm roteiro={roteiro} onRoteiroChange={setRoteiro} />
                             </div>
@@ -2380,12 +2386,12 @@ Clima:`;
   return (
       <>
       <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
-        <div className="flex items-center justify-between mb-6">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Roteiros</h1>
             <p className="text-sm text-gray-500 mt-1">{lista.length} roteiros cadastrados</p>
           </div>
-          <Button onClick={abrirNovo} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
+          <Button onClick={abrirNovo} className="flex w-full items-center justify-center gap-2 bg-indigo-600 text-white hover:bg-indigo-700 sm:w-auto">
             <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Novo Roteiro</span><span className="sm:hidden">Novo</span>
           </Button>
         </div>
@@ -2459,33 +2465,28 @@ Clima:`;
                 <Card key={orc.id} className="overflow-hidden">
                   {/* Linha principal */}
                   <div className="p-3 sm:p-4">
-                    {/* Single line layout with mobile scroll */}
-                    <div className="flex items-center gap-3 overflow-x-auto scrollbar-none">
-                      <div className="w-9 h-9 rounded-lg bg-indigo-100 flex items-center justify-center flex-shrink-0">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <div className="h-9 w-9 rounded-lg bg-indigo-100 flex items-center justify-center flex-shrink-0">
                         <FileText className="w-4 h-4 text-indigo-600" />
                       </div>
 
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm sm:text-base font-semibold text-gray-900 leading-tight truncate">{orc.cliente}</p>
-                      </div>
-
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        {destinoResumo && <span className="flex items-center gap-1 text-xs text-gray-500"><MapPin className="w-3 h-3" />{destinoResumo}</span>}
-                      </div>
-
-                      {orc.statusViagem && (() => { const cfgV = statusViagemConfig[orc.statusViagem] || { bg: "bg-slate-100", cor: "text-slate-600" }; return <Badge className={`${cfgV.bg} ${cfgV.cor} hover:${cfgV.bg} text-xs flex-shrink-0`}>{orc.statusViagem}</Badge>; })()}
-
-                      {/* Período principal prioriza voo e usa hospedagem como fallback */}
-                      {periodoResumo && (
-                        <div className="flex items-center gap-1 flex-shrink-0 text-xs text-gray-600">
-                          <Calendar className="w-3 h-3" />
-                          <span className="text-xs">
-                            {periodoResumo.ida ? fmtData(periodoResumo.ida) : "—"} à {periodoResumo.volta ? fmtData(periodoResumo.volta) : "—"}
-                          </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold leading-tight text-gray-900 sm:text-base">{orc.cliente}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          {destinoResumo && <span className="flex items-center gap-1 text-xs text-gray-500"><MapPin className="w-3 h-3" />{destinoResumo}</span>}
+                          {orc.statusViagem && (() => { const cfgV = statusViagemConfig[orc.statusViagem] || { bg: "bg-slate-100", cor: "text-slate-600" }; return <Badge className={`${cfgV.bg} ${cfgV.cor} hover:${cfgV.bg} text-xs`}>{orc.statusViagem}</Badge>; })()}
+                          {periodoResumo && (
+                            <div className="flex items-center gap-1 text-xs text-gray-600">
+                              <Calendar className="w-3 h-3" />
+                              <span>
+                                {periodoResumo.ida ? fmtData(periodoResumo.ida) : "—"} à {periodoResumo.volta ? fmtData(periodoResumo.volta) : "—"}
+                              </span>
+                            </div>
+                          )}
                         </div>
-                      )}
+                      </div>
 
-                      <div className="flex items-center gap-0.5 flex-shrink-0">
+                      <div className="flex items-center gap-0.5 self-end sm:self-auto">
                         <button onClick={() => void abrirEdicao(orc)} title="Editar" className="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"><Edit2 className="w-4 h-4" /></button>
                         <button onClick={() => gerarRoteiro(orc)} title="Roteiro" className="p-2 rounded-lg text-green-600 hover:bg-green-50 transition-colors"><MapPin className="w-4 h-4" /></button>
                         <button
@@ -2636,7 +2637,7 @@ Clima:`;
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="lista-valor-lancamento">Valor</Label>
                     <Input
@@ -2661,7 +2662,7 @@ Clima:`;
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="lista-percentual-comissao">% Comissão</Label>
                     <Input

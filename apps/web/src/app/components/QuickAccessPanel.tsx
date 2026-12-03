@@ -50,7 +50,7 @@ export default function QuickAccessPanel({
       colorActive: "bg-indigo-700 hover:bg-indigo-800",
     },
     {
-      label: "Agente IA",
+      label: "Agente 321Go",
       icon: <Bot size={28} />,
       onClick: onOpenAiChat,
       active: aiChatOpen,

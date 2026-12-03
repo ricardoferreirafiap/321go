@@ -37,7 +37,10 @@ export class RequestLoggingMiddleware implements NestMiddleware {
   }
 
   private isAiChatRoute(req: Request): boolean {
-    return req.method === 'POST' && /\/api\/ai\/chat\/?$/i.test(String(req.originalUrl || ''));
+    return (
+      req.method === 'POST' &&
+      /\/api\/ai(?:\/(chat|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || ''))
+    );
   }
 
   private extractSource(body: unknown): string {

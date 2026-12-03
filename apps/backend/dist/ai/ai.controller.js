@@ -16,16 +16,30 @@ exports.AiController = void 0;
 const common_1 = require("@nestjs/common");
 const ai_service_1 = require("./ai.service");
 const ai_chat_request_dto_1 = require("./dto/ai-chat-request.dto");
+const wonderful_conversation_request_dto_1 = require("./dto/wonderful-conversation-request.dto");
 let AiController = class AiController {
     aiService;
     constructor(aiService) {
         this.aiService = aiService;
     }
+    principal(dto) {
+        return this.aiService.conversarComWonderful(dto);
+    }
     chat(dto) {
         return this.aiService.chat(dto);
     }
+    conversarComWonderful(dto) {
+        return this.aiService.conversarComWonderful(dto);
+    }
 };
 exports.AiController = AiController;
+__decorate([
+    (0, common_1.Post)(),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [wonderful_conversation_request_dto_1.WonderfulConversationRequestDto]),
+    __metadata("design:returntype", Promise)
+], AiController.prototype, "principal", null);
 __decorate([
     (0, common_1.Post)('chat'),
     __param(0, (0, common_1.Body)()),
@@ -33,6 +47,13 @@ __decorate([
     __metadata("design:paramtypes", [ai_chat_request_dto_1.AiChatRequestDto]),
     __metadata("design:returntype", void 0)
 ], AiController.prototype, "chat", null);
+__decorate([
+    (0, common_1.Post)('wonderful/conversacional'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [wonderful_conversation_request_dto_1.WonderfulConversationRequestDto]),
+    __metadata("design:returntype", Promise)
+], AiController.prototype, "conversarComWonderful", null);
 exports.AiController = AiController = __decorate([
     (0, common_1.Controller)('ai'),
     __metadata("design:paramtypes", [ai_service_1.AiService])

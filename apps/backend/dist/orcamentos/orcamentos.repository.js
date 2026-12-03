@@ -17,6 +17,34 @@ let OrcamentosRepository = class OrcamentosRepository {
     constructor(prisma) {
         this.prisma = prisma;
     }
+    baseReadSelect = {
+        id: true,
+        numero: true,
+        cliente: true,
+        email: true,
+        destino: true,
+        agenteViagem: true,
+        status: true,
+        statusViagem: true,
+        dataCriacao: true,
+        dataValidade: true,
+        observacoes: true,
+        itens: true,
+        pacotes: true,
+        voos: true,
+        hospedagem: true,
+        roteiro: true,
+        promptRoteiroIa: true,
+        dayByDay: true,
+        transporte: true,
+        restaurante: true,
+        experiencias: true,
+        seguro: true,
+        promptPerfilIa: true,
+        publicToken: true,
+        criadoEm: true,
+        atualizadoEm: true,
+    };
     toJsonCreateValue(value) {
         return (value ?? []);
     }
@@ -28,21 +56,25 @@ let OrcamentosRepository = class OrcamentosRepository {
     }
     findAll() {
         return this.prisma.orcamento.findMany({
+            select: this.baseReadSelect,
             orderBy: { criadoEm: 'desc' },
         });
     }
     findOne(id) {
         return this.prisma.orcamento.findUnique({
+            select: this.baseReadSelect,
             where: { id: BigInt(id) },
         });
     }
     findByNumero(numero) {
         return this.prisma.orcamento.findUnique({
+            select: this.baseReadSelect,
             where: { numero },
         });
     }
     findByPublicToken(publicToken) {
         return this.prisma.orcamento.findFirst({
+            select: this.baseReadSelect,
             where: { publicToken },
         });
     }

@@ -8,6 +8,35 @@ import { UpdateOrcamentoDto } from './dto/update-orcamento.dto';
 export class OrcamentosRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private readonly baseReadSelect = {
+    id: true,
+    numero: true,
+    cliente: true,
+    email: true,
+    destino: true,
+    agenteViagem: true,
+    status: true,
+    statusViagem: true,
+    dataCriacao: true,
+    dataValidade: true,
+    observacoes: true,
+    itens: true,
+    pacotes: true,
+    voos: true,
+    hospedagem: true,
+    roteiro: true,
+    promptRoteiroIa: true,
+    dayByDay: true,
+    transporte: true,
+    restaurante: true,
+    experiencias: true,
+    seguro: true,
+    promptPerfilIa: true,
+    publicToken: true,
+    criadoEm: true,
+    atualizadoEm: true,
+  } as const;
+
   private toJsonCreateValue(value: unknown) {
     return (value ?? []) as Prisma.InputJsonValue;
   }
@@ -21,24 +50,28 @@ export class OrcamentosRepository {
 
   findAll() {
     return this.prisma.orcamento.findMany({
+      select: this.baseReadSelect,
       orderBy: { criadoEm: 'desc' },
     });
   }
 
   findOne(id: number) {
     return this.prisma.orcamento.findUnique({
+      select: this.baseReadSelect,
       where: { id: BigInt(id) },
     });
   }
 
   findByNumero(numero: string) {
     return this.prisma.orcamento.findUnique({
+      select: this.baseReadSelect,
       where: { numero },
     });
   }
 
   findByPublicToken(publicToken: string) {
     return this.prisma.orcamento.findFirst({
+      select: this.baseReadSelect,
       where: { publicToken },
     });
   }

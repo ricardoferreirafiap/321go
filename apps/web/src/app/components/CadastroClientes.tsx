@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Search, Plus, Edit2, Phone, Mail, MapPin, X } from "lucide-react";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import { Card } from "./ui/card";
@@ -35,6 +36,7 @@ const clienteVazio: ClienteForm = {
 };
 
 export default function CadastroClientes() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<"Todos" | "Ativo" | "Inativo">("Todos");
@@ -109,6 +111,29 @@ export default function CadastroClientes() {
     });
     setModalAberto(true);
   }
+
+  useEffect(() => {
+    const raw = searchParams.get("editId");
+    if (!raw || !clientes.length) {
+      return;
+    }
+
+    const id = Number(raw);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+
+    const cliente = clientes.find((item) => item.id === id);
+    if (!cliente) {
+      return;
+    }
+
+    abrirEdicao(cliente);
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("editId");
+    setSearchParams(next, { replace: true });
+  }, [clientes, searchParams, setSearchParams]);
 
   function fecharModal() {
     setModalAberto(false);
@@ -224,12 +249,12 @@ export default function CadastroClientes() {
   return (
     <div>
       {/* Cabeçalho */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Cadastro de Clientes</h1>
           <p className="text-sm text-gray-500 mt-1">{clientes.length} clientes cadastrados</p>
         </div>
-        <Button onClick={abrirNovo} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white">
+        <Button onClick={abrirNovo} className="flex w-full items-center justify-center gap-2 bg-blue-600 text-white hover:bg-blue-700 sm:w-auto">
           <Plus className="w-4 h-4" />
           Novo Cliente
         </Button>
@@ -255,12 +280,12 @@ export default function CadastroClientes() {
               </button>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(["Todos", "Ativo", "Inativo"] as const).map((f) => (
               <button
                 key={f}
                 onClick={() => setFiltroStatus(f)}
-                className={`px-4 py-2 rounded-md text-sm font-medium border transition-colors ${
+                className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors sm:px-4 ${
                   filtroStatus === f
                     ? "bg-blue-600 text-white border-blue-600"
                     : "bg-white text-gray-600 border-gray-300 hover:bg-gray-50"
@@ -282,7 +307,83 @@ export default function CadastroClientes() {
       <Card className="overflow-hidden">
         {erro && <p className="m-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
         {carregando && <p className="m-4 text-sm text-gray-500">Carregando clientes...</p>}
-        <div className="overflow-x-auto">
+
+        {/* Lista em cards no mobile para evitar scroll horizontal excessivo */}
+        {!carregando && (
+          <div className="space-y-3 p-3 md:hidden">
+            {clientesFiltrados.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-gray-200 px-4 py-8 text-center text-gray-400">
+                <Search className="mx-auto mb-2 h-8 w-8 opacity-40" />
+                <p>Nenhum cliente encontrado</p>
+              </div>
+            ) : (
+              clientesFiltrados.map((cliente) => (
+                <div key={cliente.id} className="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
+                  <div className="mb-2 flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-gray-900">{cliente.nomeCompleto || cliente.nome}</p>
+                      <p className="truncate text-xs text-gray-500">{cliente.cpfCnpj || "CPF/CNPJ não informado"}</p>
+                    </div>
+                    <Badge
+                      className={
+                        cliente.status === "Ativo"
+                          ? "bg-green-100 text-green-700 hover:bg-green-100"
+                          : "bg-red-100 text-red-600 hover:bg-red-100"
+                      }
+                    >
+                      {cliente.status}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1 text-sm text-gray-600">
+                    {cliente.email && (
+                      <p className="flex items-center gap-1">
+                        <Mail className="h-3 w-3" />
+                        <span className="truncate">{cliente.email}</span>
+                      </p>
+                    )}
+                    {cliente.telefone && (
+                      <p className="flex items-center gap-1">
+                        <Phone className="h-3 w-3" />
+                        <span>{cliente.telefone}</span>
+                        {linkWhatsApp(cliente.telefone) && (
+                          <a
+                            href={linkWhatsApp(cliente.telefone) || "#"}
+                            target="_blank"
+                            rel="noreferrer"
+                            aria-label={`Abrir WhatsApp de ${cliente.nomeCompleto || cliente.nome}`}
+                            title="Abrir no WhatsApp"
+                            className="ml-1 inline-flex items-center justify-center rounded text-green-600 hover:text-green-700"
+                          >
+                            <WhatsAppIcon fontSize="inherit" className="text-base" />
+                          </a>
+                        )}
+                      </p>
+                    )}
+                    <p className="flex items-start gap-1">
+                      <MapPin className="mt-0.5 h-3 w-3 flex-shrink-0" />
+                      <span className="text-xs text-gray-500">
+                        {[cliente.endereco, cliente.numero, cliente.cidade, cliente.estado].filter(Boolean).join(" - ") || "Endereço não informado"}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex justify-end">
+                    <button
+                      onClick={() => abrirEdicao(cliente)}
+                      className="inline-flex items-center gap-1 rounded-md border border-blue-200 px-3 py-1.5 text-sm text-blue-700 hover:bg-blue-50 transition-colors"
+                    >
+                      <Edit2 className="h-4 w-4" />
+                      Editar
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
@@ -298,7 +399,7 @@ export default function CadastroClientes() {
             <tbody>
               {!carregando && clientesFiltrados.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-12 text-gray-400">
+                    <td colSpan={7} className="text-center py-12 text-gray-400">
                     <Search className="w-8 h-8 mx-auto mb-2 opacity-40" />
                     <p>Nenhum cliente encontrado</p>
                   </td>
@@ -517,7 +618,7 @@ export default function CadastroClientes() {
                   className="mt-1"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:col-span-2 xl:col-span-1">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:col-span-2 xl:col-span-1">
                 <div>
                   <Label htmlFor="cep">CEP</Label>
                   <Input
@@ -563,7 +664,7 @@ export default function CadastroClientes() {
                   className="mt-1"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:col-span-2 xl:col-span-1">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:col-span-2 xl:col-span-1">
                 <div>
                   <Label htmlFor="dataNascimento">Data de Nascimento</Label>
                   <Input
@@ -591,7 +692,7 @@ export default function CadastroClientes() {
                   )}
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4 sm:col-span-2 xl:col-span-1">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:col-span-2 xl:col-span-1">
                 <div>
                   <Label htmlFor="cidade">Cidade</Label>
                   <Input
@@ -616,7 +717,7 @@ export default function CadastroClientes() {
               </div>
               <div className="sm:col-span-2 xl:col-span-1">
                 <Label>Status</Label>
-                <div className="flex gap-2 mt-1">
+                <div className="mt-1 flex flex-wrap gap-2">
                   {(["Ativo", "Inativo"] as const).map((s) => (
                     <button
                       key={s}

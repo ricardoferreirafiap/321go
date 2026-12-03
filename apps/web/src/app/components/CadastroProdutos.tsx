@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Search, Plus, Edit2, Package, X, Tag } from "lucide-react";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -31,6 +32,7 @@ function formatarPreco(v: number) {
 }
 
 export default function CadastroProdutos() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [itens, setItens] = useState<Produto[]>([]);
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<"Todos" | "Ativo" | "Inativo">("Todos");
@@ -56,6 +58,29 @@ export default function CadastroProdutos() {
   useEffect(() => {
     carregarProdutos();
   }, []);
+
+  useEffect(() => {
+    const raw = searchParams.get("editId");
+    if (!raw || !itens.length) {
+      return;
+    }
+
+    const id = Number(raw);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+
+    const item = itens.find((current) => current.id === id);
+    if (!item) {
+      return;
+    }
+
+    abrirEdicao(item);
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("editId");
+    setSearchParams(next, { replace: true });
+  }, [itens, searchParams, setSearchParams]);
 
   const filtrados = itens.filter((p) => {
     const t = busca.toLowerCase();

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Search, Plus, Edit2, Phone, Mail, Globe, X, Building, MapPin } from "lucide-react";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import { Card } from "./ui/card";
@@ -30,6 +31,7 @@ const vazio: FornecedorPayload = {
 };
 
 export default function CadastroFornecedores() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [itens, setItens] = useState<Fornecedor[]>([]);
   const [busca, setBusca] = useState("");
   const [filtroStatus, setFiltroStatus] = useState<"Todos" | "Ativo" | "Inativo">("Todos");
@@ -56,6 +58,29 @@ export default function CadastroFornecedores() {
   useEffect(() => {
     carregarFornecedores();
   }, []);
+
+  useEffect(() => {
+    const raw = searchParams.get("editId");
+    if (!raw || !itens.length) {
+      return;
+    }
+
+    const id = Number(raw);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+
+    const item = itens.find((current) => current.id === id);
+    if (!item) {
+      return;
+    }
+
+    abrirEdicao(item);
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("editId");
+    setSearchParams(next, { replace: true });
+  }, [itens, searchParams, setSearchParams]);
 
   const filtrados = itens.filter((f) => {
     const t = busca.toLowerCase();

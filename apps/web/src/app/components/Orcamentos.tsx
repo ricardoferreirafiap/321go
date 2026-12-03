@@ -1362,10 +1362,10 @@ export default function Orcamentos() {
     ].filter((secao) => secao.quantidade > 0) as { nome: SecaoOrcamento; quantidade: number; valor: string }[];
     return (
         <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
-          <div className="flex items-center gap-3 mb-6 flex-wrap relative">
+          <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col">
               {form.cliente && (
-                <span className="text-2xl font-bold text-indigo-700">{form.cliente}</span>
+                <span className="truncate text-2xl font-bold text-indigo-700">{form.cliente}</span>
               )}
               {!editando && !form.cliente && <h2 className="text-xl font-bold text-gray-900">Nova Venda</h2>}
               <span className="font-mono text-sm text-gray-500">
@@ -1374,12 +1374,12 @@ export default function Orcamentos() {
             </div>
 
             {/* Save/Exit button - starts as Sair and only changes to save when the form is dirty */}
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <Button
                 type="button"
                 onClick={houveAlteracoes ? abrirModalSalvar : voltar}
                 disabled={salvando || (houveAlteracoes && !form.cliente.trim())}
-                className={houveAlteracoes ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-gray-600 hover:bg-gray-700 text-white"}
+                className={`w-full sm:w-auto ${houveAlteracoes ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-gray-600 hover:bg-gray-700 text-white"}`}
               >
                 {houveAlteracoes ? (
                   <>
@@ -1857,12 +1857,12 @@ export default function Orcamentos() {
   return (
       <>
       <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
-        <div className="flex items-center justify-between mb-6">
+        <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Vendas</h1>
             <p className="text-sm text-gray-500 mt-1">{lista.length} Vendas cadastrados</p>
           </div>
-          <Button onClick={abrirNovo} className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
+          <Button onClick={abrirNovo} className="flex w-full items-center justify-center gap-2 bg-indigo-600 text-white hover:bg-indigo-700 sm:w-auto">
             <Plus className="w-4 h-4" /> <span className="hidden sm:inline">Nova Venda</span><span className="sm:hidden">Novo</span>
           </Button>
         </div>
@@ -1879,24 +1879,24 @@ export default function Orcamentos() {
             </button>
           </div>
           {!cardsResumoMinimizados && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-4">
-              <Card onClick={() => setFiltroStatus("Todos")} className={`p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Todos" ? "ring-2 ring-indigo-500" : ""}`}>
-                <div className="text-center"><p className="text-xs text-gray-500">Total</p><p className="text-base font-bold text-gray-900">{moeda(totais.total)}</p><p className="text-xs text-gray-400">{totais.qtdTotal} Venda{totais.qtdTotal !== 1 ? "s" : ""}</p></div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
+              <Card onClick={() => setFiltroStatus("Todos")} className={`p-3 sm:p-4 flex min-h-[112px] flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Todos" ? "ring-2 ring-indigo-500" : ""}`}>
+                <div className="text-center"><p className="text-xs text-gray-500">Total</p><p className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words">{moeda(totais.total)}</p><p className="text-xs text-gray-400">{totais.qtdTotal} Venda{totais.qtdTotal !== 1 ? "s" : ""}</p></div>
               </Card>
-              <Card onClick={() => setFiltroStatus(filtroStatus === "Rascunho" ? "Todos" : "Rascunho")} className={`p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Rascunho" ? "ring-2 ring-gray-400" : ""}`}>
-                <div className="text-center"><p className="text-xs text-gray-500">Rascunho</p><p className="text-base font-bold text-gray-900">{moeda(totais.rascunhos)}</p><p className="text-xs text-gray-400">{totais.qtdRascunhos} Venda{totais.qtdRascunhos !== 1 ? "s" : ""}</p></div>
+              <Card onClick={() => setFiltroStatus(filtroStatus === "Rascunho" ? "Todos" : "Rascunho")} className={`p-3 sm:p-4 flex min-h-[112px] flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Rascunho" ? "ring-2 ring-gray-400" : ""}`}>
+                <div className="text-center"><p className="text-xs text-gray-500">Rascunho</p><p className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words">{moeda(totais.rascunhos)}</p><p className="text-xs text-gray-400">{totais.qtdRascunhos} Venda{totais.qtdRascunhos !== 1 ? "s" : ""}</p></div>
               </Card>
-              <Card onClick={() => setFiltroStatus(filtroStatus === "Enviado" ? "Todos" : "Enviado")} className={`p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Enviado" ? "ring-2 ring-blue-500" : ""}`}>
-                <div className="text-center"><p className="text-xs text-gray-500">Enviado</p><p className="text-base font-bold text-gray-900">{moeda(totais.enviados)}</p><p className="text-xs text-gray-400">{totais.qtdEnviados} Venda{totais.qtdEnviados !== 1 ? "s" : ""}</p></div>
+              <Card onClick={() => setFiltroStatus(filtroStatus === "Enviado" ? "Todos" : "Enviado")} className={`p-3 sm:p-4 flex min-h-[112px] flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Enviado" ? "ring-2 ring-blue-500" : ""}`}>
+                <div className="text-center"><p className="text-xs text-gray-500">Enviado</p><p className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words">{moeda(totais.enviados)}</p><p className="text-xs text-gray-400">{totais.qtdEnviados} Venda{totais.qtdEnviados !== 1 ? "s" : ""}</p></div>
               </Card>
-              <Card onClick={() => setFiltroStatus(filtroStatus === "Aprovado" ? "Todos" : "Aprovado")} className={`p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Aprovado" ? "ring-2 ring-green-500" : ""}`}>
-                <div className="text-center"><p className="text-xs text-gray-500">Aprovado</p><p className="text-base font-bold text-gray-900">{moeda(totais.aprovados)}</p><p className="text-xs text-gray-400">{totais.qtdAprovados} Venda{totais.qtdAprovados !== 1 ? "s" : ""}</p></div>
+              <Card onClick={() => setFiltroStatus(filtroStatus === "Aprovado" ? "Todos" : "Aprovado")} className={`p-3 sm:p-4 flex min-h-[112px] flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Aprovado" ? "ring-2 ring-green-500" : ""}`}>
+                <div className="text-center"><p className="text-xs text-gray-500">Aprovado</p><p className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words">{moeda(totais.aprovados)}</p><p className="text-xs text-gray-400">{totais.qtdAprovados} Venda{totais.qtdAprovados !== 1 ? "s" : ""}</p></div>
               </Card>
-              <Card onClick={() => setFiltroStatus(filtroStatus === "Rejeitado" ? "Todos" : "Rejeitado")} className={`p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Rejeitado" ? "ring-2 ring-red-500" : ""}`}>
-                <div className="text-center"><p className="text-xs text-gray-500">Rejeitado</p><p className="text-base font-bold text-gray-900">{moeda(totais.rejeitados)}</p><p className="text-xs text-gray-400">{totais.qtdRejeitados} Venda{totais.qtdRejeitados !== 1 ? "s" : ""}</p></div>
+              <Card onClick={() => setFiltroStatus(filtroStatus === "Rejeitado" ? "Todos" : "Rejeitado")} className={`p-3 sm:p-4 flex min-h-[112px] flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Rejeitado" ? "ring-2 ring-red-500" : ""}`}>
+                <div className="text-center"><p className="text-xs text-gray-500">Rejeitado</p><p className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words">{moeda(totais.rejeitados)}</p><p className="text-xs text-gray-400">{totais.qtdRejeitados} Venda{totais.qtdRejeitados !== 1 ? "s" : ""}</p></div>
               </Card>
-              <Card onClick={() => setFiltroStatus(filtroStatus === "Cancelado" ? "Todos" : "Cancelado")} className={`p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Cancelado" ? "ring-2 ring-orange-500" : ""}`}>
-                <div className="text-center"><p className="text-xs text-gray-500">Cancelado</p><p className="text-base font-bold text-gray-900">{moeda(totais.cancelados)}</p><p className="text-xs text-gray-400">{totais.qtdCancelados} Venda{totais.qtdCancelados !== 1 ? "s" : ""}</p></div>
+              <Card onClick={() => setFiltroStatus(filtroStatus === "Cancelado" ? "Todos" : "Cancelado")} className={`p-3 sm:p-4 flex min-h-[112px] flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatus === "Cancelado" ? "ring-2 ring-orange-500" : ""}`}>
+                <div className="text-center"><p className="text-xs text-gray-500">Cancelado</p><p className="text-sm sm:text-base font-bold text-gray-900 leading-tight break-words">{moeda(totais.cancelados)}</p><p className="text-xs text-gray-400">{totais.qtdCancelados} Venda{totais.qtdCancelados !== 1 ? "s" : ""}</p></div>
               </Card>
             </div>
           )}
@@ -1941,7 +1941,7 @@ export default function Orcamentos() {
                 <Card key={orc.id} className="overflow-hidden">
                   {/* Linha principal */}
                   <div className="p-3 sm:p-4">
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                       {/* Bloco de info */}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -1958,8 +1958,9 @@ export default function Orcamentos() {
                       </div>
 
                       {/* Valor + botões na mesma linha */}
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <p className="font-bold text-base sm:text-lg text-indigo-700 mr-1">{moeda(total)}</p>
+                      <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-1">
+                        <p className="mr-1 font-bold text-base text-indigo-700 sm:text-lg">{moeda(total)}</p>
+                        <div className="flex items-center gap-1">
                         <button
                           onClick={() => abrirLancamentoDaLista(orc)}
                           title={temLancamento ? "Editar lançamento financeiro" : "Criar lançamento financeiro"}
@@ -1983,6 +1984,7 @@ export default function Orcamentos() {
                         >
                           {expandido ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                         </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2105,7 +2107,7 @@ export default function Orcamentos() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="lista-valor-lancamento">Valor</Label>
                     <Input
@@ -2130,7 +2132,7 @@ export default function Orcamentos() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <Label htmlFor="lista-percentual-comissao">% Comissão</Label>
                     <Input

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { Search, Plus, Edit2, Trash2, X, Check, CheckSquare, Calendar, User, Flag, Clock } from "lucide-react";
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -47,6 +48,7 @@ const allStatus: StatusTarefa[] = ["Pendente", "Em andamento", "Concluída", "Ca
 const allPrioridades: PrioridadeTarefa[] = ["Alta", "Média", "Baixa"];
 
 export default function CadastroTarefas() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [itens, setItens] = useState<Tarefa[]>([]);
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
   const [busca, setBusca] = useState("");
@@ -86,6 +88,29 @@ export default function CadastroTarefas() {
     carregarTarefas();
     carregarFuncionarios();
   }, []);
+
+  useEffect(() => {
+    const raw = searchParams.get("editId");
+    if (!raw || !itens.length) {
+      return;
+    }
+
+    const id = Number(raw);
+    if (!Number.isFinite(id)) {
+      return;
+    }
+
+    const item = itens.find((current) => current.id === id);
+    if (!item) {
+      return;
+    }
+
+    abrirEdicao(item);
+
+    const next = new URLSearchParams(searchParams);
+    next.delete("editId");
+    setSearchParams(next, { replace: true });
+  }, [itens, searchParams, setSearchParams]);
 
   const filtrados = itens.filter((t) => {
     const q = busca.toLowerCase();
