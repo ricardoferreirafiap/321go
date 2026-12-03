@@ -58,19 +58,21 @@ export default function Marketing() {
   ];
 
   return (
-    <div>
-      <h1 className="mb-6">Marketing</h1>
-      <p className="text-gray-600 mb-8">Gerencie suas campanhas e estratégias de marketing</p>
+    <div className="space-y-6 md:space-y-8">
+      <div>
+        <h1 className="mb-2">Marketing</h1>
+        <p className="text-sm text-gray-600 md:text-base">Gerencie suas campanhas e estratégias de marketing</p>
+      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-4">
         {marketingTools.map((tool) => {
           const Icon = tool.icon;
           return (
             <Card
               key={tool.title}
-              className="p-6 hover:shadow-lg transition-shadow cursor-pointer"
+              className="cursor-pointer p-4 transition-shadow hover:shadow-lg md:p-6"
             >
-              <div className={`w-12 h-12 rounded-lg ${tool.bgColor} flex items-center justify-center mb-4`}>
+              <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-lg ${tool.bgColor} md:mb-4 md:h-12 md:w-12`}>
                 <Icon className={`w-6 h-6 ${tool.color}`} />
               </div>
               <h3 className="font-semibold text-gray-900 mb-2">{tool.title}</h3>
@@ -80,9 +82,34 @@ export default function Marketing() {
         })}
       </div>
 
-      <Card className="p-6">
+      <Card className="p-4 md:p-6">
         <h3 className="font-semibold text-gray-900 mb-4">Campanhas Recentes</h3>
-        <div className="overflow-x-auto">
+        <div className="space-y-3 md:hidden">
+          {campaigns.map((campaign) => (
+            <div key={campaign.name} className="rounded-lg border border-gray-200 p-3">
+              <p className="font-medium text-gray-900">{campaign.name}</p>
+              <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-gray-500">Status</p>
+                  <span className="inline-flex items-center gap-1">
+                    <span className={`h-2 w-2 rounded-full ${campaign.statusColor}`}></span>
+                    <span className="text-gray-700">{campaign.status}</span>
+                  </span>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-gray-500">Alcance</p>
+                  <p className="text-gray-700">{campaign.reach}</p>
+                </div>
+                <div>
+                  <p className="text-xs uppercase tracking-wide text-gray-500">Engajamento</p>
+                  <p className="text-gray-700">{campaign.engagement}</p>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full">
             <thead>
               <tr className="border-b">
@@ -93,8 +120,8 @@ export default function Marketing() {
               </tr>
             </thead>
             <tbody>
-              {campaigns.map((campaign, idx) => (
-                <tr key={idx} className="border-b last:border-b-0">
+              {campaigns.map((campaign) => (
+                <tr key={campaign.name} className="border-b last:border-b-0">
                   <td className="py-3 px-4 font-medium text-gray-900">{campaign.name}</td>
                   <td className="py-3 px-4">
                     <span className="inline-flex items-center gap-1">

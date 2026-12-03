@@ -58,7 +58,7 @@ function mapAiError(code: string, fallback: string): string {
     case "WONDERFUL_REQUEST_FAILED":
       return sanitizeProviderFallbackMessage(fallback);
     case "WONDERFUL_MISSING_INFORMATION":
-      return sanitizeProviderFallbackMessage(fallback);
+      return "Posso te ajudar com isso. Para começar, me diga o destino e o periodo da viagem.";
     case "WONDERFUL_TIMEOUT":
       return "A Wonderful demorou para concluir o roteiro. Tente novamente em alguns instantes.";
     case "AI_BASE_URL_MISSING":
@@ -156,7 +156,7 @@ export function enviarMensagemIAConversacional(mensagem: string, source?: string
   const normalizedMessage = String(mensagem || "").trim();
   const normalizedSource = String(source || "").trim();
 
-  return request<AIConversationalResponse>("/ai", {
+  return request<AIConversationalResponse>("/ai/wonderful/conversacional", {
     method: "POST",
     body: JSON.stringify({
       mensagem: normalizedMessage,

@@ -19,6 +19,10 @@ export declare class AiService {
     private normalizeConversationMessage;
     private buildWonderfulConversationPrompt;
     private buildConversationalTravelFollowUp;
+    private isFirstContactMessage;
+    private detectConversationIntent;
+    private isGreetingOnlyMessage;
+    private buildGreetingReply;
     private extractTravelContext;
     private hasLikelyDestination;
     private rethrowAiError;

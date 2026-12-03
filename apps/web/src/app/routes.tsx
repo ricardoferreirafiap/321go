@@ -71,4 +71,8 @@ export const router = createBrowserRouter([
     path: "/financeiro/orcamentos/resumo/:numero",
     Component: ResumoOrcamento,
   },
+  {
+    path: "/orcamentos/resumo/:numero",
+    Component: ResumoOrcamento,
+  },
 ]);

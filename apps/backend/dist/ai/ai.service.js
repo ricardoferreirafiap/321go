@@ -12,7 +12,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AiService = void 0;
 const common_1 = require("@nestjs/common");
 const ai_repository_1 = require("./ai.repository");
-const AGENTE_IA_SAUDACAO = 'Olá! Sou seu Agente de Viagens 321Go';
+const AGENTE_IA_SAUDACAO = 'Olá! Sou seu Agente de Viagens 321Go. Como posso ajudar?';
 let AiService = class AiService {
     aiRepository;
     constructor(aiRepository) {
@@ -23,6 +23,12 @@ let AiService = class AiService {
         const messages = this.normalizeMessages(dto.messages);
         const source = this.normalizeSource(dto.source);
         const lastUserMessage = this.extractLastUserMessage(messages);
+        if (this.isGreetingOnlyMessage(lastUserMessage)) {
+            return {
+                reply: this.buildGreetingReply(),
+                provider,
+            };
+        }
         try {
             const reply = await this.aiRepository.generateReply(provider, messages, source);
             return { reply, provider };
@@ -44,6 +50,14 @@ let AiService = class AiService {
     async conversarComWonderful(dto) {
         const source = this.normalizeSource(dto.source || 'ai_conversacional');
         const mensagemUsuario = this.normalizeConversationMessage(dto.mensagem);
+        if (this.isFirstContactMessage(mensagemUsuario) || this.isGreetingOnlyMessage(mensagemUsuario)) {
+            return {
+                saudacao: AGENTE_IA_SAUDACAO,
+                reply: this.buildGreetingReply(),
+                provider: 'wonderful',
+                source,
+            };
+        }
         const prompt = this.buildWonderfulConversationPrompt(mensagemUsuario);
         try {
             const reply = await this.aiRepository.generateReply('wonderful', [{ role: 'user', content: prompt }], source);
@@ -160,14 +174,47 @@ let AiService = class AiService {
             '6) use a saudacao obrigatoria apenas na primeira mensagem da conversa; nas proximas respostas, nao repetir a saudacao.',
             '7) para documentos, vistos e regras de entrada, recomende sempre confirmar em fontes oficiais do governo/consulado e da companhia aerea.',
             '8) evite respostas longas demais; priorize utilidade.',
+            '9) para pedidos no formato "Crie um roteiro com os dados", responder com topicos fixos e texto objetivo.',
+            '10) se a cidade estiver preenchida no pedido, trate como destino valido e nao escreva "destino nao identificado".',
+            '11) se o pedido for estimar custos, nao conduza como roteiro completo; colete apenas dados de estimativa (destino, periodo/datas, viajantes e nivel de viagem economica/intermediaria/premium).',
             'COMPORTAMENTO_EM_MENSAGENS_CURTAS: se o usuario enviar algo como "oi", "quero viajar" ou apenas um destino, responda com acolhimento + perguntas de qualificacao necessarias para montar a sugestao.',
             'COMPORTAMENTO_SEM_MENSAGEM: se MENSAGEM_DO_USUARIO estiver vazia, for "{{mensagem}}" ou for "PRIMEIRO_CONTATO_SEM_MENSAGEM", trate como primeiro contato e faca perguntas iniciais sem mencionar erro, campo vazio ou variavel tecnica.',
+            'FORMATO_PARA_ROTEIRO_ESTRUTURADO: usar os titulos exatamente nesta ordem: Titulo:, Resumo:, Sugestoes principais:, Dia a dia sugerido:, Compras na cidade:, Dicas praticas:, Transporte:, Melhores horarios:, Seguranca:, Faixa de precos:.',
+            'DETALHE_COMPRAS_NA_CIDADE: listar pelo menos 3 opcoes com nome do local, regiao e uma indicacao de mapa (quando nao houver URL confiavel, marcar como "(sugestao)").',
             `MENSAGEM_DO_USUARIO: ${message}`,
             'FORMATO_DE_RESPOSTA: texto livre.',
         ].join('\n');
     }
     buildConversationalTravelFollowUp(userMessage) {
+        if (this.isFirstContactMessage(userMessage) || this.isGreetingOnlyMessage(userMessage)) {
+            return this.buildGreetingReply();
+        }
         const context = this.extractTravelContext(userMessage);
+        const intent = this.detectConversationIntent(userMessage);
+        if (intent === 'cost_estimation') {
+            const missingForCost = [];
+            if (!context.hasDestination) {
+                missingForCost.push('destino');
+            }
+            if (!context.hasPeriod) {
+                missingForCost.push('período/datas');
+            }
+            if (!context.hasTravelers) {
+                missingForCost.push('quantidade de viajantes');
+            }
+            if (!context.hasBudget) {
+                missingForCost.push('faixa de viagem (econômica, intermediária ou premium)');
+            }
+            if (!missingForCost.length) {
+                return 'Perfeito! Já tenho os dados principais para estimar custos da sua viagem.';
+            }
+            if (missingForCost.length === 1) {
+                return `Para estimar custos com mais precisao, confirme apenas ${missingForCost[0]}.`;
+            }
+            const [lastCost, ...restCostReversed] = [...missingForCost].reverse();
+            const restCost = restCostReversed.reverse();
+            return `Para estimar custos com mais precisao, confirme: ${restCost.join(', ')} e ${lastCost}.`;
+        }
         const missing = [];
         if (!context.hasDestination) {
             missing.push('destino');
@@ -181,15 +228,53 @@ let AiService = class AiService {
         if (!context.hasBudget) {
             missing.push('faixa de orçamento (econômica, intermediária ou premium)');
         }
+        if (!context.hasTravelFocus) {
+            missing.push('foco da viagem (compras, gastronomia ou passeios)');
+        }
         if (!missing.length) {
-            return 'Perfeito! Já tenho os dados principais. Você prefere foco em compras, gastronomia ou passeios para eu montar sua sugestão inicial?';
+            return 'Perfeito! Já tenho os dados principais para montar sua sugestão inicial.';
         }
         if (missing.length === 1) {
-            return `Perfeito, já entendi boa parte da viagem. Para continuar, confirme apenas ${missing[0]}.`;
+            return `Para continuar com a sugestao da viagem, confirme apenas ${missing[0]}. Se preferir, use o formulario em "Escolha o tipo de conversa" -> "Fazer Roteiro".`;
         }
         const [last, ...restReversed] = [...missing].reverse();
         const rest = restReversed.reverse();
-        return `Perfeito, já captei parte do contexto. Para montar sua sugestão, confirme: ${rest.join(', ')} e ${last}.`;
+        return `Para montar sua sugestao, confirme: ${rest.join(', ')} e ${last}. Se preferir, use o formulario em "Escolha o tipo de conversa" -> "Fazer Roteiro".`;
+    }
+    isFirstContactMessage(message) {
+        const normalized = String(message || '').trim().toLowerCase();
+        return !normalized || normalized === '{{mensagem}}' || normalized === 'primeiro_contato_sem_mensagem';
+    }
+    detectConversationIntent(message) {
+        const normalized = String(message || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase();
+        const isItineraryIntent = /\b(roteiro|roteiros|montar roteiro|fazer roteiro|itinerario|dia a dia)\b/.test(normalized);
+        if (isItineraryIntent) {
+            return 'itinerary';
+        }
+        const isCostIntent = /\b(estimar|estimativa|custo|custos|preco|precos|valor|valores|gasto|gastos|orcamento|orcamento de viagem|quanto custa)\b/.test(normalized);
+        if (isCostIntent) {
+            return 'cost_estimation';
+        }
+        return 'general_travel';
+    }
+    isGreetingOnlyMessage(message) {
+        const normalized = String(message || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[!?.,;:()\[\]{}"'`´]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+        if (!normalized) {
+            return false;
+        }
+        return /^(oi|ola|e ai|eae|opa|bom dia|boa tarde|boa noite|quero viajar)$/.test(normalized);
+    }
+    buildGreetingReply() {
+        return 'Posso te ajudar a montar roteiro, estimar custos e sugerir melhores regioes para ficar. Se quiser, me diga o destino e o periodo da viagem para eu te orientar rapidamente.';
     }
     extractTravelContext(message) {
         const text = String(message || '').trim();
@@ -198,17 +283,23 @@ let AiService = class AiService {
             .replace(/[\u0300-\u036f]/g, '')
             .toLowerCase();
         const hasDestination = this.hasLikelyDestination(text, normalized);
+        const dateToken = '(?:\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?|\\d{4}-\\d{1,2}-\\d{1,2})';
+        const dateRangePattern = new RegExp(`(?:\\bde\\s+)?${dateToken}(?:\\s+)(?:a|ate)(?:\\s+)${dateToken}\\b|(?:\\bde\\s+)?${dateToken}\\s+-\\s+${dateToken}\\b`, 'i');
         const hasPeriod = /\b(hoje|amanha|fim de semana|esta semana|semana que vem|mes que vem|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/i.test(normalized) ||
-            /\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/.test(text) ||
+            /\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/.test(text) ||
+            /\b\d{4}-\d{1,2}-\d{1,2}\b/.test(text) ||
+            dateRangePattern.test(normalized) ||
             /\b\d+\s*dias?\b/i.test(normalized);
         const hasTravelers = /\b(casal|familia|grupo|sozinh[oa]|solo|amigos?)\b/i.test(normalized) ||
             /\b\d+\s*(pessoas?|adultos?|criancas?)\b/i.test(normalized);
         const hasBudget = /\b(economica|economico|intermediaria|intermediario|premium|luxo|barato|baixo custo)\b/i.test(normalized);
+        const hasTravelFocus = /\b(compras|gastronomia|passeios?)\b/i.test(normalized);
         return {
             hasDestination,
             hasPeriod,
             hasTravelers,
             hasBudget,
+            hasTravelFocus,
         };
     }
     hasLikelyDestination(original, normalized) {

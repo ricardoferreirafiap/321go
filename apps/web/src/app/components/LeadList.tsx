@@ -179,12 +179,12 @@ export default function LeadList() {
   return (
     <div>
       {/* Cabeçalho */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Lista de Leads</h1>
           <p className="text-sm text-gray-500 mt-1">{carregando ? "Carregando..." : `${leads.length} leads no total`}</p>
         </div>
-        <Button onClick={abrirNovo} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white">
+        <Button onClick={abrirNovo} className="flex w-full items-center justify-center gap-2 bg-blue-600 text-white hover:bg-blue-700 sm:w-auto">
           <Plus className="w-4 h-4" />
           Novo Lead
         </Button>
@@ -213,8 +213,38 @@ export default function LeadList() {
         </Card>
       )}
 
+      {/* Lista mobile */}
+      <div className="space-y-3 md:hidden">
+        {sortedLeads.map((lead) => (
+          <Card key={lead.id} className="p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-medium text-gray-900 truncate">{lead.nome}</p>
+                <p className="text-sm text-gray-500 truncate">{lead.email || "Sem email"}</p>
+                <p className="text-sm text-gray-500">{lead.whatsapp || "Sem whatsapp"}</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => abrirEdicao(lead)} className="h-8 w-8 shrink-0 text-blue-600 hover:text-blue-600">
+                <Edit2 className="w-4 h-4" />
+              </Button>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <Badge className={`${statusConfig[lead.status].bg} ${statusConfig[lead.status].cor} hover:${statusConfig[lead.status].bg}`}>
+                {lead.status}
+              </Badge>
+              <span>Viagens: {lead.viagens}</span>
+              <span>Criado em: {new Date(lead.criadoEm).toLocaleDateString('pt-BR')}</span>
+            </div>
+          </Card>
+        ))}
+        {!carregando && sortedLeads.length === 0 && (
+          <Card className="px-4 py-8 text-center text-sm text-gray-500">
+            Nenhum lead encontrado.
+          </Card>
+        )}
+      </div>
+
       {/* Tabela de Leads */}
-      <Card className="overflow-hidden">
+      <Card className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -265,8 +295,8 @@ export default function LeadList() {
 
       {/* Modal de Cadastro/Edição */}
       {modalAberto && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 p-6 z-10">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center">
+          <div className="relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-lg bg-white p-4 shadow-xl sm:mx-4 sm:max-h-[85vh] sm:max-w-2xl sm:rounded-lg sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-gray-900">{editando ? "Editar Lead" : "Novo Lead"}</h2>
               <Button variant="ghost" size="icon" onClick={fecharModal} className="h-8 w-8 text-gray-400 hover:text-gray-600">
@@ -279,7 +309,7 @@ export default function LeadList() {
                 <Label htmlFor="nome">Nome *</Label>
                 <Input id="nome" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Nome do lead" className="mt-1" />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="email">Email</Label>
                   <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="lead@email.com" className="mt-1" />
@@ -302,7 +332,7 @@ export default function LeadList() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="status">Status</Label>
                   <select id="status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StatusLead })} className="mt-1 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm">
@@ -332,7 +362,7 @@ export default function LeadList() {
                   </datalist>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="viagens">Nº de Viagens</Label>
                   <Input id="viagens" type="number" min="0" value={form.viagens} onChange={(e) => setForm({ ...form, viagens: parseInt(e.target.value) || 0 })} className="mt-1" />
@@ -344,9 +374,9 @@ export default function LeadList() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 mt-6">
-              <Button variant="outline" onClick={fecharModal} disabled={salvando}>Cancelar</Button>
-              <Button onClick={salvar} disabled={salvando || !form.nome.trim()} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" onClick={fecharModal} disabled={salvando} className="w-full sm:w-auto">Cancelar</Button>
+              <Button onClick={salvar} disabled={salvando || !form.nome.trim()} className="w-full bg-blue-600 text-white hover:bg-blue-700 sm:w-auto">
                 {salvando ? "Salvando..." : editando ? "Salvar Alterações" : "Criar Lead"}
               </Button>
             </div>

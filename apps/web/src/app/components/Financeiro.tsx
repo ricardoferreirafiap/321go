@@ -705,12 +705,12 @@ export default function Financeiro() {
   return (
     <div>
       {/* Cabeçalho */}
-      <div className="mb-6 flex items-start justify-between gap-3">
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="mb-1">Financeiro</h1>
           <p className="text-sm text-gray-600">Visão geral das finanças</p>
         </div>
-        <Button onClick={abrirModal} className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white shrink-0">
+        <Button onClick={abrirModal} className="flex w-full items-center justify-center gap-2 bg-blue-600 text-white hover:bg-blue-700 sm:w-auto sm:justify-start shrink-0">
           <Plus className="h-4 w-4" />
           <span className="hidden sm:inline">Criar receita/despesa</span>
           <span className="sm:hidden">Novo</span>
@@ -730,7 +730,7 @@ export default function Financeiro() {
           </button>
         </div>
         {!resumoMinimizado && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {financialData.map((item) => {
               const Icon = item.icon;
               return (
@@ -805,7 +805,7 @@ export default function Financeiro() {
                   className="w-full pl-8 h-9 rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 />
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2 sm:flex-row">
                 <select
                   value={filtroTipo}
                   onChange={(e) => setFiltroTipo(e.target.value as "todos" | "receita" | "despesa")}
@@ -831,8 +831,8 @@ export default function Financeiro() {
                 </select>
               </div>
               {filtroPeriodo === "personalizado" && (
-                <div className="flex gap-2">
-                  <div className="flex items-center gap-1.5 flex-1">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="flex items-center gap-1.5 sm:flex-1">
                     <label className="text-xs text-gray-500 whitespace-nowrap">De:</label>
                     <input
                       type="date"
@@ -841,7 +841,7 @@ export default function Financeiro() {
                       className="flex-1 h-9 rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 flex-1">
+                  <div className="flex items-center gap-1.5 sm:flex-1">
                     <label className="text-xs text-gray-500 whitespace-nowrap">Até:</label>
                     <input
                       type="date"
@@ -856,7 +856,7 @@ export default function Financeiro() {
 
             {/* Contador e limpar filtros */}
             {(filtroTexto || filtroTipo !== "todos" || filtroPeriodo !== "todos") && (
-              <div className="mb-3 flex items-center gap-2 text-sm text-gray-500">
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-500">
                 <span>{transacoesFiltradas.length} resultado(s)</span>
                 <button
                   onClick={() => { setFiltroTexto(""); setFiltroTipo("todos"); setFiltroPeriodo("todos"); setFiltroDataDe(""); setFiltroDataAte(""); }}
@@ -1018,7 +1018,7 @@ export default function Financeiro() {
             </div>
 
             {/* Corpo com scroll */}
-            <div className="overflow-y-auto flex-1 px-5 py-4 space-y-4">
+              <div className="overflow-y-auto flex-1 px-4 py-4 space-y-4 sm:px-5">
               <div>
                 <Label htmlFor="tipo-lancamento">Tipo</Label>
                 <select
@@ -1047,7 +1047,7 @@ export default function Financeiro() {
                 </datalist>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="valor-lancamento">Valor</Label>
                   <Input id="valor-lancamento" type="text" inputMode="decimal" value={valor} onChange={(e) => onChangeValor(e.target.value)} placeholder="0,00" className="mt-1 h-10 text-base sm:text-sm" disabled={camposPreenchidosPorOrcamento} />
@@ -1058,7 +1058,7 @@ export default function Financeiro() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="percentual-comissao">% Comissão</Label>
                   <Input id="percentual-comissao" list="percentuais-comissao" type="number" inputMode="decimal" min="0" step="0.01" value={percentualComissao} onChange={(e) => onChangePercentualComissao(e.target.value)} placeholder="0,00" className="mt-1 h-10 text-base sm:text-sm" />

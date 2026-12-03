@@ -199,7 +199,7 @@ function Column({
         event.preventDefault();
         onColumnDrop(id);
       }}
-      className={`rounded-lg p-1.5 flex-1 min-w-0 border-2 transition-colors ${isOver ? 'bg-blue-100 border-blue-300' : 'bg-gray-100 border-transparent'}`}
+      className={`rounded-lg p-1.5 border-2 transition-colors flex-shrink-0 w-[85vw] max-w-[340px] sm:w-[70vw] md:max-w-none md:w-auto md:flex-1 min-w-0 snap-start ${isOver ? 'bg-blue-100 border-blue-300' : 'bg-gray-100 border-transparent'}`}
     >
       <h3 className="font-bold text-gray-700 text-sm px-2 mb-2">{title} <span className="text-xs text-gray-400 font-normal">{items.length}</span></h3>
       <div className="min-h-[100px] space-y-2">
@@ -361,7 +361,9 @@ export default function CRM() {
         </Card>
       )}
 
-      <div className="flex flex-col md:flex-row gap-4">
+      <p className="mb-3 text-xs text-gray-500 md:hidden">Deslize para os lados para navegar pelas etapas do funil.</p>
+
+      <div className="flex gap-4 overflow-x-auto pb-2 snap-x snap-mandatory md:overflow-visible md:pb-0 md:snap-none">
         {Object.entries(columns).map(([id, column]) => (
           <Column
             key={id}
@@ -415,8 +417,8 @@ function EditModal({ lead, atendentesDisponiveis, salvando, onClose, onSave }: E
   const handleSave = () => onSave(form);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="relative bg-white rounded-lg shadow-xl w-full max-w-lg mx-4 p-6 z-10">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto bg-black/50 p-4">
+      <div className="relative z-10 my-6 w-full max-w-lg overflow-y-auto rounded-lg bg-white p-4 shadow-xl max-h-[calc(100vh-3rem)] sm:my-0 sm:p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-gray-900">Editar Lead</h2>
           <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 text-gray-400 hover:text-gray-600">
@@ -429,7 +431,7 @@ function EditModal({ lead, atendentesDisponiveis, salvando, onClose, onSave }: E
             <Label htmlFor="nome">Nome *</Label>
             <Input id="nome" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Nome do lead" className="mt-1" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="email">Email</Label>
               <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="lead@email.com" className="mt-1" />
@@ -439,7 +441,7 @@ function EditModal({ lead, atendentesDisponiveis, salvando, onClose, onSave }: E
               <Input id="whatsapp" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} placeholder="(00) 00000-0000" className="mt-1" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="status">Status</Label>
               <select id="status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as StatusLead })} className="mt-1 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm">
@@ -469,7 +471,7 @@ function EditModal({ lead, atendentesDisponiveis, salvando, onClose, onSave }: E
               </datalist>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="viagens">Nº de Viagens</Label>
               <Input
@@ -494,9 +496,9 @@ function EditModal({ lead, atendentesDisponiveis, salvando, onClose, onSave }: E
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 mt-6">
-          <Button variant="outline" onClick={onClose} disabled={salvando}>Cancelar</Button>
-          <Button onClick={handleSave} disabled={salvando || !form.nome.trim()} className="bg-blue-600 hover:bg-blue-700 text-white">
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={onClose} disabled={salvando} className="w-full sm:w-auto">Cancelar</Button>
+          <Button onClick={handleSave} disabled={salvando || !form.nome.trim()} className="w-full bg-blue-600 text-white hover:bg-blue-700 sm:w-auto">
             {salvando ? "Salvando..." : "Salvar Alterações"}
           </Button>
         </div>

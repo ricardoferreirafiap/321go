@@ -50,7 +50,7 @@ export default function Relatorios() {
   ];
 
   return (
-    <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
+    <div className="py-4 sm:py-8">
       <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Relatórios</h1>
       <p className="text-sm sm:text-base text-gray-600 mb-6 sm:mb-8">Gere e visualize relatórios do sistema</p>
 
@@ -58,24 +58,24 @@ export default function Relatorios() {
         {reports.map((report) => {
           const Icon = report.icon;
           return (
-            <Card key={report.title} className="p-4 sm:p-6">
-              <div className="flex items-start gap-4">
-                <div className={`w-12 h-12 rounded-lg ${report.bgColor} flex items-center justify-center flex-shrink-0`}>
+            <Card key={report.title} className="p-4 sm:p-6 h-full">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+                <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-lg ${report.bgColor} flex items-center justify-center flex-shrink-0`}>
                   <Icon className={`w-6 h-6 ${report.color}`} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-gray-900 mb-2 text-sm sm:text-base">{report.title}</h3>
                   <p className="text-xs sm:text-sm text-gray-600 mb-4">{report.description}</p>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="text-xs sm:text-sm py-2 sm:py-2 h-8 sm:h-9"
+                      className="w-full sm:w-auto justify-center text-xs sm:text-sm h-9"
                       onClick={() => navigate(report.path)}
                     >
                       Visualizar
                     </Button>
-                    <Button size="sm" variant="outline" className="text-xs sm:text-sm py-2 sm:py-2 h-8 sm:h-9">
+                    <Button size="sm" variant="outline" className="w-full sm:w-auto justify-center text-xs sm:text-sm h-9">
                       PDF
                     </Button>
                   </div>

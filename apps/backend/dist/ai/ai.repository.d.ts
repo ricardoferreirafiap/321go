@@ -12,9 +12,18 @@ export declare class AiRepository {
     generateReply(provider: AiProvider, messages: AiMessage[], source?: string): Promise<string>;
     private callWonderfulAgent;
     private buildWonderfulPayload;
+    private isStructuredTravelRequestPrompt;
+    private getStructuredTravelMissingFields;
     private normalizePayloadSource;
     private isVoucherAnalysisPrompt;
     private extractWonderfulDestination;
+    private extractStructuredTravelRequest;
+    private splitDestinationParts;
+    private extractUserMessageFromPrompt;
+    private computeTripDays;
+    private parseTravelDate;
+    private normalizeDateToIso;
+    private resolveWonderfulBaseUrl;
     private normalizeDestinationCandidate;
     private extractLineValue;
     private extractBlockValue;
@@ -31,4 +40,5 @@ export declare class AiRepository {
     private resolveWonderfulMaxAttempts;
     private resolveWonderfulTimingProfile;
     private readPayload;
+    private sanitizePayloadForLog;
 }

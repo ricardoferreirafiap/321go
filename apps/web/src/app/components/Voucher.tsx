@@ -728,6 +728,22 @@ export default function Roteiros() {
   const [, setOrcamentoResumoMinimizado] = useState(true);
   const [roteiroMinimizado, setRoteiroMinimizado] = useState(true);
   const [houveAlteracoes, setHouveAlteracoes] = useState(false);
+  const [modoMobile, setModoMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mediaQuery = window.matchMedia("(max-width: 640px)");
+    const atualizarModoMobile = () => setModoMobile(mediaQuery.matches);
+    atualizarModoMobile();
+
+    if (typeof mediaQuery.addEventListener === "function") {
+      mediaQuery.addEventListener("change", atualizarModoMobile);
+      return () => mediaQuery.removeEventListener("change", atualizarModoMobile);
+    }
+
+    mediaQuery.addListener(atualizarModoMobile);
+    return () => mediaQuery.removeListener(atualizarModoMobile);
+  }, []);
 
   useEffect(() => {
     try {
@@ -1852,7 +1868,7 @@ Clima:`;
   // ============ TELA FORMULÁRIO ============
   if (tela === "form") {
     return (
-        <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
+        <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8 pb-24 sm:pb-8">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               {form.cliente && (
@@ -1862,7 +1878,7 @@ Clima:`;
             </div>
 
             {/* Save/Exit button - starts as Sair and only changes to save when the form is dirty */}
-            <div className="w-full sm:w-auto">
+            <div className="hidden w-full sm:block sm:w-auto">
               <Button
                 type="button"
                 onClick={houveAlteracoes ? abrirModalSalvar : voltar}
@@ -1902,123 +1918,125 @@ Clima:`;
                 </div>
                 {!dadosClienteMinimizados && (
                     <>
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-3 relative mt-3">
-                      <div className="flex flex-col md:col-span-2">
-                        <Label htmlFor="cliente">Cliente *</Label>
-                        <select
-                            id="cliente"
-                            value={form.cliente}
-                            onChange={(e) => {
-                              const nome = e.target.value;
-                              const cliente = clientesAtivos.find((item) => (item.nomeCompleto || item.nome) === nome);
-                              const funcionario = funcionariosAtivos.find((item) => item.name === nome);
-                              const fornecedor = fornecedoresAtivos.find((item) => (item.nomeFantasia || item.razaoSocial) === nome);
-                              setForm((prev) => ({
-                                ...prev,
-                                cliente: nome,
-                                email: cliente?.email ?? funcionario?.email ?? fornecedor?.email ?? "",
-                              }));
-                            }}
-                            className="mt-1 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        >
-                          <option value="">Selecione um cliente</option>
-                          {[
-                            ...clientesAtivos.map((c) => ({ nome: c.nomeCompleto || c.nome, tipo: "Cliente" as const })),
-                            ...funcionariosAtivos.map((f) => ({ nome: f.name, tipo: "Funcionário" as const })),
-                            ...fornecedoresAtivos.map((f) => ({ nome: f.nomeFantasia || f.razaoSocial, tipo: "Fornecedor" as const })),
-                          ]
-                            .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-                            .map((item) => (
-                              <option key={`${item.tipo}-${item.nome}`} value={item.nome}>
-                                {item.nome}
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                      <div className="flex flex-col">
-                        <Label htmlFor="agenteViagem">Agente</Label>
-                        <select
-                            id="agenteViagem"
-                            value={form.agenteViagem || (usuarioLogado?.name || "")}
-                            onChange={(e) => setForm((prev) => ({ ...prev, agenteViagem: e.target.value || undefined }))}
-                            className="mt-1 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        >
-                          <option value="">Selecione um agente</option>
-                          {funcionariosAtivos.map((funcionario) => (
-                            <option key={funcionario.id} value={funcionario.name}>{funcionario.name}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="flex flex-col">
-                        <Label htmlFor="passageiros">Passageiros</Label>
-                        <select
-                            id="passageiros"
-                            value={passageiroSelecionado}
-                            onChange={(e) => {
-                              const nome = e.target.value;
-                              setPassageiroSelecionado("");
-                              adicionarPassageiro(nome);
-                            }}
-                            className="mt-1 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        >
-                          <option value="">Selecione e adicione passageiros</option>
-                          {[
-                            ...clientesAtivos.map((c) => ({ nome: c.nomeCompleto || c.nome, tipo: "Cliente" as const })),
-                            ...funcionariosAtivos.map((f) => ({ nome: f.name, tipo: "Funcionário" as const })),
-                            ...fornecedoresAtivos.map((f) => ({ nome: f.nomeFantasia || f.razaoSocial, tipo: "Fornecedor" as const })),
-                          ]
-                            .filter((item) => !(form.passageiros || []).includes(item.nome))
-                            .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
-                            .map((item) => (
-                              <option key={`${item.tipo}-${item.nome}`} value={item.nome}>
-                                {item.nome}
-                              </option>
-                            ))}
-                        </select>
-
-                        {(form.passageiros || []).length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-2">
-                              {(form.passageiros || []).map((nome) => (
-                                  <span key={nome} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs text-indigo-700 border border-indigo-100">
-                          {nome}
-                                    <button
-                                        type="button"
-                                        onClick={() => removerPassageiro(nome)}
-                                        className="text-indigo-500 hover:text-indigo-700"
-                                        aria-label={`Remover passageiro ${nome}`}
-                                    >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </span>
+                    <div className="relative mt-3">
+                      <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                        <div className="flex flex-col md:col-span-2">
+                          <Label htmlFor="cliente">Cliente *</Label>
+                          <select
+                              id="cliente"
+                              value={form.cliente}
+                              onChange={(e) => {
+                                const nome = e.target.value;
+                                const cliente = clientesAtivos.find((item) => (item.nomeCompleto || item.nome) === nome);
+                                const funcionario = funcionariosAtivos.find((item) => item.name === nome);
+                                const fornecedor = fornecedoresAtivos.find((item) => (item.nomeFantasia || item.razaoSocial) === nome);
+                                setForm((prev) => ({
+                                  ...prev,
+                                  cliente: nome,
+                                  email: cliente?.email ?? funcionario?.email ?? fornecedor?.email ?? "",
+                                }));
+                              }}
+                              className="mt-1 flex h-10 w-full rounded-md border border-input bg-input-background px-3 py-2 text-base sm:h-9 sm:text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          >
+                            <option value="">Selecione um cliente</option>
+                            {[
+                              ...clientesAtivos.map((c) => ({ nome: c.nomeCompleto || c.nome, tipo: "Cliente" as const })),
+                              ...funcionariosAtivos.map((f) => ({ nome: f.name, tipo: "Funcionário" as const })),
+                              ...fornecedoresAtivos.map((f) => ({ nome: f.nomeFantasia || f.razaoSocial, tipo: "Fornecedor" as const })),
+                            ]
+                              .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+                              .map((item) => (
+                                <option key={`${item.tipo}-${item.nome}`} value={item.nome}>
+                                  {item.nome}
+                                </option>
                               ))}
-                            </div>
-                        )}
+                          </select>
+                        </div>
+                        <div className="flex flex-col">
+                          <Label htmlFor="agenteViagem">Agente</Label>
+                          <select
+                              id="agenteViagem"
+                              value={form.agenteViagem || (usuarioLogado?.name || "")}
+                              onChange={(e) => setForm((prev) => ({ ...prev, agenteViagem: e.target.value || undefined }))}
+                              className="mt-1 flex h-10 w-full rounded-md border border-input bg-input-background px-3 py-2 text-base sm:h-9 sm:text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          >
+                            <option value="">Selecione um agente</option>
+                            {funcionariosAtivos.map((funcionario) => (
+                              <option key={funcionario.id} value={funcionario.name}>{funcionario.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="flex flex-col">
+                          <Label htmlFor="passageiros">Passageiros</Label>
+                          <select
+                              id="passageiros"
+                              value={passageiroSelecionado}
+                              onChange={(e) => {
+                                const nome = e.target.value;
+                                setPassageiroSelecionado("");
+                                adicionarPassageiro(nome);
+                              }}
+                              className="mt-1 flex h-10 w-full rounded-md border border-input bg-input-background px-3 py-2 text-base sm:h-9 sm:text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          >
+                            <option value="">Selecione e adicione passageiros</option>
+                            {[
+                              ...clientesAtivos.map((c) => ({ nome: c.nomeCompleto || c.nome, tipo: "Cliente" as const })),
+                              ...funcionariosAtivos.map((f) => ({ nome: f.name, tipo: "Funcionário" as const })),
+                              ...fornecedoresAtivos.map((f) => ({ nome: f.nomeFantasia || f.razaoSocial, tipo: "Fornecedor" as const })),
+                            ]
+                              .filter((item) => !(form.passageiros || []).includes(item.nome))
+                              .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+                              .map((item) => (
+                                <option key={`${item.tipo}-${item.nome}`} value={item.nome}>
+                                  {item.nome}
+                                </option>
+                              ))}
+                          </select>
+
+                          {(form.passageiros || []).length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {(form.passageiros || []).map((nome) => (
+                                    <span key={nome} className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs text-indigo-700 border border-indigo-100">
+                            {nome}
+                                      <button
+                                          type="button"
+                                          onClick={() => removerPassageiro(nome)}
+                                          className="text-indigo-500 hover:text-indigo-700"
+                                          aria-label={`Remover passageiro ${nome}`}
+                                      >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </span>
+                                ))}
+                              </div>
+                          )}
+                        </div>
+                        <div className="flex flex-col">
+                          <Label>Status da Viagem</Label>
+                          <select
+                              value={form.statusViagem || ""}
+                              onChange={(e) => {
+                                const novoStatus = e.target.value as StatusViagem | undefined;
+                                setForm((prev) => ({ ...prev, statusViagem: novoStatus }));
+                              }}
+                              className="mt-1 flex h-10 w-full rounded-md border border-input bg-input-background px-3 py-2 text-base sm:h-9 sm:text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                          >
+                            <option value="">Selecione...</option>
+                            <option value={STATUS_VIAGEM_NAO_INICIADA}>{STATUS_VIAGEM_NAO_INICIADA}</option>
+                            <option value={STATUS_VIAGEM_EM_ANDAMENTO}>{STATUS_VIAGEM_EM_ANDAMENTO}</option>
+                            <option value={STATUS_VIAGEM_FINALIZADA}>{STATUS_VIAGEM_FINALIZADA}</option>
+                          </select>
+                        </div>
                       </div>
-                      <div className="flex flex-col">
-                        <Label>Status da Viagem</Label>
-                        <select
-                            value={form.statusViagem || ""}
-                            onChange={(e) => {
-                              const novoStatus = e.target.value as StatusViagem | undefined;
-                              setForm((prev) => ({ ...prev, statusViagem: novoStatus }));
-                            }}
-                            className="mt-1 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                        >
-                          <option value="">Selecione...</option>
-                          <option value={STATUS_VIAGEM_NAO_INICIADA}>{STATUS_VIAGEM_NAO_INICIADA}</option>
-                          <option value={STATUS_VIAGEM_EM_ANDAMENTO}>{STATUS_VIAGEM_EM_ANDAMENTO}</option>
-                          <option value={STATUS_VIAGEM_FINALIZADA}>{STATUS_VIAGEM_FINALIZADA}</option>
-                        </select>
-                      </div>
+                      <button
+                          type="button"
+                          onClick={() => setDadosClienteMinimizados(true)}
+                          className="absolute bottom-2 right-2 hidden rounded-full bg-gray-100 p-2 text-gray-600 transition-colors hover:bg-gray-200 sm:inline-flex"
+                          title="Minimizar"
+                      >
+                        <ChevronUp className="h-4 w-4" />
+                      </button>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => setDadosClienteMinimizados(true)}
-                        className="absolute bottom-2 right-2 p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 transition-colors"
-                        title="Minimizar"
-                    >
-                      <ChevronUp className="h-4 w-4" />
-                    </button>
                     </>
                 )}
               </Card>
@@ -2308,7 +2326,7 @@ Clima:`;
                 {!roteiroMinimizado && (
                     <div className="space-y-4">
                       {editando ? (
-                        <div className="w-full" style={{ height: "600px" }}>
+                        <div className="h-[70dvh] w-full sm:h-[600px]">
                           <iframe
                             src={`/financeiro/orcamentos/roteiro/${editando.publicToken || editando.numero}`}
                             className="w-full h-full border-0 rounded-lg"
@@ -2324,6 +2342,29 @@ Clima:`;
                     </div>
                 )}
               </Card>
+
+              {modoMobile && (
+                <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] backdrop-blur sm:hidden">
+                  <Button
+                    type="button"
+                    onClick={houveAlteracoes ? abrirModalSalvar : voltar}
+                    disabled={salvando}
+                    className={`h-11 w-full text-base ${houveAlteracoes ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-gray-600 hover:bg-gray-700 text-white"}`}
+                  >
+                    {houveAlteracoes ? (
+                      <>
+                        <Check className="mr-2 h-4 w-4" />
+                        {salvando ? "Salvando..." : editando ? "Salvar" : "Criar roteiro"}
+                      </>
+                    ) : (
+                      <>
+                        <X className="mr-2 h-4 w-4" />
+                        Sair
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
 
           {modalSalvarAberto && (
             <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4" style={{ zIndex: 9999 }}>

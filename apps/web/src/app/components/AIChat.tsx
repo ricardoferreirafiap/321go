@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "./ui/card";
 import { Bot, MessageSquarePlus, PanelLeftClose, Send } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { enviarMensagemIAConversacional } from "../data/aiChatApi";
 import { categoricalIntents, type CategoricalIntent } from "../config/aiIntents";
-import { listarLeads } from "../data/leadsApi";
+import { listarLeads, type Lead } from "../data/leadsApi";
 import { atualizarOrcamento, buscarOrcamentoPorNumero, listarOrcamentos, type StatusOrc, type StatusViagem } from "../data/orcamentosApi";
 import { listarClientes } from "../data/clientesApi";
 import { listarFornecedores } from "../data/fornecedoresApi";
@@ -27,7 +27,6 @@ type ChatMessage = {
 type TravelContextDraft = {
   destination: string;
   period: string;
-  travelers: string;
   budget: string;
 };
 
@@ -44,6 +43,7 @@ type ConsultaResult = { message: string; choices: ConsultaChoice[] };
 type SelectedCadastroAction = { link: string; label: string };
 type SelectedRoteiro = {
   id: number;
+  source: "Roteiros" | "Vendas";
   numero: string;
   cliente: string;
   status: StatusOrc;
@@ -51,41 +51,150 @@ type SelectedRoteiro = {
   linkRelative: string;
   linkAbsolute: string;
 };
-type ConversationTopic = "Viagens" | "Roteiros" | "Dúvidas" | "Outros";
-type DestinationOption = { value: string; group: "País" | "Estado" | "Cidade" | "Roteiros" };
+type ConversationTopic = "Fazer Roteiro";
+type DestinationOption = {
+  value: string;
+  group: "País" | "Estado" | "Cidade" | "Roteiros";
+  country?: string;
+  state?: string;
+};
+type PassengerProfile = "Casal" | "Família" | "Sozinho" | "Comercial";
+type BudgetRange = "Econômica" | "Intermediária" | "Premium";
+type TravelFocusPreset = "Compras" | "Gastronomia" | "Passeios" | "Digitar manualmente";
 
 const roteiroStatusOptions: StatusOrc[] = ["Rascunho", "Enviado", "Aprovado", "Rejeitado", "Cancelado"];
 const roteiroStatusViagemOptions: StatusViagem[] = ["Não Iniciada", "Em Andamento", "Finalizada"];
 
-const destinationBaseOptions: DestinationOption[] = [
-  { value: "Estados Unidos", group: "País" },
-  { value: "Paraguai", group: "País" },
-  { value: "Argentina", group: "País" },
-  { value: "Chile", group: "País" },
-  { value: "Brasil", group: "País" },
-  { value: "Paraná", group: "Estado" },
-  { value: "São Paulo", group: "Estado" },
-  { value: "Rio de Janeiro", group: "Estado" },
-  { value: "Paraíba", group: "Estado" },
-  { value: "Foz do Iguaçu", group: "Cidade" },
-  { value: "São Paulo", group: "Cidade" },
-  { value: "Rio de Janeiro", group: "Cidade" },
-  { value: "João Pessoa", group: "Cidade" },
+const topDestinationCountries = [
+  "Alemanha",
+  "Argentina",
+  "Brasil",
+  "Canadá",
+  "Chile",
+  "Espanha",
+  "Estados Unidos",
+  "França",
+  "Itália",
+  "Portugal",
+] as const;
+
+const topDestinationStates: Array<{ country: (typeof topDestinationCountries)[number]; state: string }> = [
+  { country: "Alemanha", state: "Baviera" },
+  { country: "Alemanha", state: "Berlim" },
+  { country: "Alemanha", state: "Hamburgo" },
+  { country: "Argentina", state: "Buenos Aires" },
+  { country: "Argentina", state: "Córdoba" },
+  { country: "Argentina", state: "Mendoza" },
+  { country: "Brasil", state: "Bahia" },
+  { country: "Brasil", state: "Paraná" },
+  { country: "Brasil", state: "São Paulo" },
+  { country: "Canadá", state: "British Columbia" },
+  { country: "Canadá", state: "Ontario" },
+  { country: "Canadá", state: "Quebec" },
+  { country: "Chile", state: "Antofagasta" },
+  { country: "Chile", state: "Região de Coquimbo" },
+  { country: "Chile", state: "Região Metropolitana de Santiago" },
+  { country: "Espanha", state: "Andaluzia" },
+  { country: "Espanha", state: "Catalunha" },
+  { country: "Espanha", state: "Comunidade de Madrid" },
+  { country: "Estados Unidos", state: "Califórnia" },
+  { country: "Estados Unidos", state: "Flórida" },
+  { country: "Estados Unidos", state: "Nova York" },
+  { country: "França", state: "Ilha de França" },
+  { country: "França", state: "Nova Aquitânia" },
+  { country: "França", state: "Provença-Alpes-Costa Azul" },
+  { country: "Itália", state: "Lácio" },
+  { country: "Itália", state: "Lombardia" },
+  { country: "Itália", state: "Toscana" },
+  { country: "Portugal", state: "Algarve" },
+  { country: "Portugal", state: "Lisboa" },
+  { country: "Portugal", state: "Porto" },
 ];
 
-const conversationTopics: ConversationTopic[] = ["Viagens", "Roteiros", "Dúvidas", "Outros"];
+const topDestinationCities: Array<{ country: (typeof topDestinationCountries)[number]; state: string; city: string }> = [
+  { country: "Alemanha", state: "Baviera", city: "Munique" },
+  { country: "Alemanha", state: "Berlim", city: "Berlim" },
+  { country: "Alemanha", state: "Hamburgo", city: "Hamburgo" },
+  { country: "Argentina", state: "Buenos Aires", city: "Buenos Aires" },
+  { country: "Argentina", state: "Córdoba", city: "Córdoba" },
+  { country: "Argentina", state: "Mendoza", city: "Mendoza" },
+  { country: "Brasil", state: "Bahia", city: "Salvador" },
+  { country: "Brasil", state: "Paraná", city: "Curitiba" },
+  { country: "Brasil", state: "São Paulo", city: "São Paulo" },
+  { country: "Canadá", state: "British Columbia", city: "Vancouver" },
+  { country: "Canadá", state: "Ontario", city: "Toronto" },
+  { country: "Canadá", state: "Quebec", city: "Montreal" },
+  { country: "Chile", state: "Antofagasta", city: "San Pedro de Atacama" },
+  { country: "Chile", state: "Região de Coquimbo", city: "La Serena" },
+  { country: "Chile", state: "Região Metropolitana de Santiago", city: "Santiago" },
+  { country: "Espanha", state: "Andaluzia", city: "Sevilha" },
+  { country: "Espanha", state: "Catalunha", city: "Barcelona" },
+  { country: "Espanha", state: "Comunidade de Madrid", city: "Madrid" },
+  { country: "Estados Unidos", state: "Califórnia", city: "Los Angeles" },
+  { country: "Estados Unidos", state: "Flórida", city: "Orlando" },
+  { country: "Estados Unidos", state: "Nova York", city: "Nova York" },
+  { country: "França", state: "Ilha de França", city: "Paris" },
+  { country: "França", state: "Nova Aquitânia", city: "Bordeaux" },
+  { country: "França", state: "Provença-Alpes-Costa Azul", city: "Nice" },
+  { country: "Itália", state: "Lácio", city: "Roma" },
+  { country: "Itália", state: "Lombardia", city: "Milão" },
+  { country: "Itália", state: "Toscana", city: "Florença" },
+  { country: "Portugal", state: "Algarve", city: "Faro" },
+  { country: "Portugal", state: "Lisboa", city: "Lisboa" },
+  { country: "Portugal", state: "Porto", city: "Porto" },
+];
+
+const destinationBaseOptions: DestinationOption[] = [
+  ...topDestinationCountries.map((value) => ({ value, group: "País" as const })),
+  ...topDestinationStates.map(({ country, state }) => ({ value: state, group: "Estado" as const, country })),
+  ...topDestinationCities.map(({ country, state, city }) => ({ value: city, group: "Cidade" as const, country, state })),
+];
+
+const conversationTopics: ConversationTopic[] = ["Fazer Roteiro"];
+const passengerProfileOptions: PassengerProfile[] = ["Casal", "Família", "Sozinho", "Comercial"];
+const budgetRangeOptions: BudgetRange[] = ["Econômica", "Intermediária", "Premium"];
+const travelFocusPresetOptions: TravelFocusPreset[] = ["Compras", "Gastronomia", "Passeios", "Digitar manualmente"];
+const travelerQuantityOptions = Array.from({ length: 10 }, (_, index) => String(index + 1));
+
+const countryToStatesMap = topDestinationStates.reduce<Record<string, string[]>>((acc, item) => {
+  const list = acc[item.country] || [];
+  if (!list.includes(item.state)) {
+    list.push(item.state);
+  }
+  acc[item.country] = list;
+  return acc;
+}, {});
+
+const countryStateToCitiesMap = topDestinationCities.reduce<Record<string, string[]>>((acc, item) => {
+  const key = `${item.country}::${item.state}`;
+  const list = acc[key] || [];
+  if (!list.includes(item.city)) {
+    list.push(item.city);
+  }
+  acc[key] = list;
+  return acc;
+}, {});
+
+const countryToCitiesMap = topDestinationCities.reduce<Record<string, string[]>>((acc, item) => {
+  const list = acc[item.country] || [];
+  if (!list.includes(item.city)) {
+    list.push(item.city);
+  }
+  acc[item.country] = list;
+  return acc;
+}, {});
 
 const quickQuestionLabelByKey: Record<keyof TravelContextDraft, string> = {
   destination: "Destino",
   period: "Período",
-  travelers: "Viajantes",
+  travelers: "Perfil da viagem",
   budget: "Orçamento",
 };
 
 const initialMessages: ChatMessage[] = [
   {
     sender: "ai",
-    text: "Olá! Sou seu Agente de Viagens 321Go",
+    text: "Olá! Sou seu Agente de Viagens 321Go. Como posso ajudar?",
     includeInContext: false,
   },
 ];
@@ -106,12 +215,12 @@ const quickQuestions: QuickQuestion[] = [
   {
     key: "period",
     label: "Período",
-    options: ["Esta semana", "Próxima semana", "Uma semana"],
+    options: [],
   },
   {
     key: "travelers",
-    label: "Viajantes",
-    options: ["Casal", "Família", "Sozinho"],
+    label: "Perfil da viagem",
+    options: ["Casal", "Família", "Sozinho", "Comercial"],
   },
   {
     key: "budget",
@@ -200,6 +309,105 @@ function detectCategoricalIntent(text: string): CategoricalIntent | undefined {
   });
 }
 
+function sanitizeAiReply(text: string): string {
+  return text
+    .replace(
+      /Perfeito, já captei parte do contexto\. Para montar sua sugestão, confirme: período\/datas, quantidade de viajantes e faixa de orçamento \(econômica, intermediária ou premium\)\.?/i,
+      "",
+    )
+    .replace(
+      /Perfeito, já captei parte do contexto\.[\s\S]*?Selecionados:\s*\d+\s*\/\s*\d+\.?/i,
+      "",
+    )
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function parseBrDate(value: string): Date | null {
+  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) {
+    return null;
+  }
+
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null;
+  }
+
+  return date;
+}
+
+function parseDestinoParts(destino: string): { country: string; state: string; city: string } {
+  const raw = String(destino || "").trim();
+  if (!raw) {
+    return { country: "", state: "", city: "" };
+  }
+
+  const cleanParts = (value: string, separator: RegExp | string) =>
+    value
+      .split(separator)
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+
+  const slashParts = cleanParts(raw, "/");
+  if (slashParts.length >= 3) {
+    return {
+      country: slashParts[0],
+      state: slashParts[1],
+      city: slashParts[2],
+    };
+  }
+  if (slashParts.length === 2) {
+    return {
+      country: "",
+      state: slashParts[0],
+      city: slashParts[1],
+    };
+  }
+
+  const commaParts = cleanParts(raw, ",");
+  if (commaParts.length >= 3) {
+    return {
+      country: commaParts[2],
+      state: commaParts[1],
+      city: commaParts[0],
+    };
+  }
+  if (commaParts.length === 2) {
+    return {
+      country: "",
+      state: commaParts[1],
+      city: commaParts[0],
+    };
+  }
+
+  const dashParts = cleanParts(raw, /\s[-–—]\s/);
+  if (dashParts.length >= 3) {
+    return {
+      country: dashParts[2],
+      state: dashParts[1],
+      city: dashParts[0],
+    };
+  }
+  if (dashParts.length === 2) {
+    return {
+      country: "",
+      state: dashParts[1],
+      city: dashParts[0],
+    };
+  }
+
+  return {
+    country: "",
+    state: "",
+    city: raw,
+  };
+}
+
 export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
@@ -212,11 +420,32 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
   const [selectedCadastroAction, setSelectedCadastroAction] = useState<SelectedCadastroAction | null>(null);
   const [selectedRoteiro, setSelectedRoteiro] = useState<SelectedRoteiro | null>(null);
   const [isRoteiroConsultaFlow, setIsRoteiroConsultaFlow] = useState(false);
-  const [statusPickerMode, setStatusPickerMode] = useState<"comercial" | "viagem" | null>(null);
+  const [statusPickerMode, setStatusPickerMode] = useState<"menu" | "comercial" | "viagem" | null>(null);
   const [selectedConversationTopic, setSelectedConversationTopic] = useState<ConversationTopic | null>(null);
-  const [destinationInput, setDestinationInput] = useState("");
   const [destinationOptions, setDestinationOptions] = useState<DestinationOption[]>(destinationBaseOptions);
   const [isLoadingDestinations, setIsLoadingDestinations] = useState(false);
+  const [selectedCountry, setSelectedCountry] = useState("");
+  const [selectedState, setSelectedState] = useState("");
+  const [selectedCity, setSelectedCity] = useState("");
+  const [tripStartDate, setTripStartDate] = useState("");
+  const [tripEndDate, setTripEndDate] = useState("");
+  const [tripTravelers, setTripTravelers] = useState("");
+  const [selectedBudgetRange, setSelectedBudgetRange] = useState<BudgetRange | "">("");
+  const [selectedPassengerProfile, setSelectedPassengerProfile] = useState<PassengerProfile | "">("");
+  const [selectedTravelFocusPreset, setSelectedTravelFocusPreset] = useState<TravelFocusPreset | "">("");
+  const [customTravelFocus, setCustomTravelFocus] = useState("");
+  const [travelStatesFromSystem, setTravelStatesFromSystem] = useState<string[]>(
+    topDestinationStates.map((item) => item.state).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
+  );
+  const [travelCitiesFromSystem, setTravelCitiesFromSystem] = useState<string[]>(
+    topDestinationCities.map((item) => item.city).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
+  );
+  const [travelStatesByCountry, setTravelStatesByCountry] = useState<Record<string, string[]>>({});
+  const [travelCitiesByCountryState, setTravelCitiesByCountryState] = useState<Record<string, string[]>>({});
+  const [travelCitiesByCountry, setTravelCitiesByCountry] = useState<Record<string, string[]>>({});
+  const [periodStartDate, setPeriodStartDate] = useState("");
+  const [periodEndDate, setPeriodEndDate] = useState("");
+  const [contextualStepIndex, setContextualStepIndex] = useState(0);
 
   const lastAiMessageIndex = [...messages].map((message, index) => ({ message, index })).reverse().find((entry) => entry.message.sender === "ai")?.index ?? -1;
   const lastAiMessage = lastAiMessageIndex >= 0 ? messages[lastAiMessageIndex] : null;
@@ -225,11 +454,13 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
   const contextualFieldKeys = lastAiMessage ? extractTravelFieldsFromAiReply(lastAiMessage.text) : [];
   const contextualDestinationHint = lastUserMessage ? extractTravelDestinationFromText(lastUserMessage.text) : null;
   const contextualQuestions = quickQuestions
-    .filter((question) => contextualFieldKeys.includes(question.key))
+    .filter((question) => question.key !== "destination" && contextualFieldKeys.includes(question.key))
     .map((question) => ({
       ...question,
       options: buildContextualOptions(question, contextualDestinationHint),
     }));
+  const contextualQuestionKeys = contextualQuestions.map((question) => question.key);
+  const currentContextualQuestion = contextualQuestions[contextualStepIndex] ?? null;
   const hasContextualQuestions = contextualQuestions.length > 0;
   const matchedCategoricalIntent = lastAiMessage ? detectCategoricalIntent(lastAiMessage.text) : undefined;
   const shouldShowCategoricalQuickReply =
@@ -237,13 +468,91 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     isLatestMessageFromAi &&
     !hasContextualQuestions &&
     !!matchedCategoricalIntent &&
+    matchedCategoricalIntent.id !== "travel_focus" &&
     lastAiMessageIndex !== dismissedContextualPromptIndex;
   const shouldShowContextualQuickReply =
-    startMenuStep === "hidden" &&
-    !isRoteiroConsultaFlow &&
-    isLatestMessageFromAi &&
-    hasContextualQuestions &&
-    lastAiMessageIndex !== dismissedContextualPromptIndex;
+    false;
+  const shouldShowRoteiroFormQuickReply = (() => {
+    if (!isLatestMessageFromAi || !lastAiMessage || startMenuStep === "destination") {
+      return false;
+    }
+
+    const normalizedAiText = normalizeText(lastAiMessage.text);
+    return normalizedAiText.includes("para montar sua sugestao, confirme") && normalizedAiText.includes("fazer roteiro");
+  })();
+  const shouldShowCostEstimateQuickReply = (() => {
+    if (!isLatestMessageFromAi || !lastAiMessage || startMenuStep === "destination") {
+      return false;
+    }
+
+    const normalizedAiText = normalizeText(lastAiMessage.text);
+    return normalizedAiText.includes("para estimar custos com mais precisao, confirme");
+  })();
+  const optionGroupClass = "flex flex-col gap-2";
+  const optionButtonClass = "h-9 w-full justify-start px-3 text-left";
+
+  const mergeDistinct = (base: string[], extra: string[], max: number) => {
+    const seen = new Set<string>();
+    const merged = [...base, ...extra].filter((value) => {
+      const key = normalizeText(value);
+      if (seen.has(key)) {
+        return false;
+      }
+      seen.add(key);
+      return true;
+    });
+    return merged.slice(0, max);
+  };
+
+  const countryOptions = topDestinationCountries.slice().sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 10);
+  const countryStatesStatic = selectedCountry ? countryToStatesMap[selectedCountry] || [] : [];
+  const countryStatesDynamic = selectedCountry ? travelStatesByCountry[selectedCountry] || [] : [];
+  const stateOptions = mergeDistinct(
+    [...countryStatesStatic, ...countryStatesDynamic].sort((a, b) => a.localeCompare(b, "pt-BR")),
+    travelStatesFromSystem,
+    30,
+  )
+    .slice()
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const countryCitiesStatic = selectedCountry
+    ? selectedState
+      ? countryStateToCitiesMap[`${selectedCountry}::${selectedState}`] || []
+      : countryToCitiesMap[selectedCountry] || []
+    : [];
+  const countryCitiesDynamic = selectedCountry
+    ? selectedState
+      ? travelCitiesByCountryState[`${selectedCountry}::${selectedState}`] || []
+      : travelCitiesByCountry[selectedCountry] || []
+    : [];
+  const cityOptions = mergeDistinct(
+    [...countryCitiesStatic, ...countryCitiesDynamic].sort((a, b) => a.localeCompare(b, "pt-BR")),
+    travelCitiesFromSystem,
+    30,
+  )
+    .slice()
+    .sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const selectedDestinationParts = [selectedCountry, selectedState, selectedCity].filter((value) => value.trim().length > 0);
+  const hasSelectedDestination = selectedDestinationParts.length > 0;
+  const hasFullDestinationSelection = !!selectedCountry && !!selectedState && !!selectedCity;
+  const isTripDateRangeInvalid = !!tripStartDate && !!tripEndDate && tripEndDate < tripStartDate;
+  const selectedTravelFocus = selectedTravelFocusPreset === "Digitar manualmente" ? customTravelFocus.trim() : selectedTravelFocusPreset;
+  const isTravelFormComplete =
+    hasFullDestinationSelection &&
+    !!tripStartDate &&
+    !!tripEndDate &&
+    !!tripTravelers.trim() &&
+    !!selectedBudgetRange &&
+    !!selectedPassengerProfile &&
+    !!selectedTravelFocus &&
+    !isTripDateRangeInvalid;
+
+  const isContextualQuestionAnswered = (question: QuickQuestion): boolean => {
+    if (question.key === "period") {
+      return !!parseBrDate(periodStartDate) && !!parseBrDate(periodEndDate);
+    }
+
+    return !!quickContext[question.key];
+  };
 
   const appendUserMessage = (text: string) => {
     setMessages((prev) => [...prev, { sender: "user", text }]);
@@ -262,12 +571,18 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
   };
 
   const buildRoteiroLinks = (numero: string) => {
-    const linkRelative = `/roteiro/${numero}`;
+    const linkRelative = `/financeiro/orcamentos/roteiro/${numero}`;
     const linkAbsolute = typeof window !== "undefined" ? `${window.location.origin}${linkRelative}` : linkRelative;
     return { linkRelative, linkAbsolute };
   };
 
-  const formatRoteiroDetalhes = (orcamento: Awaited<ReturnType<typeof buscarOrcamentoPorNumero>>, linkAbsolute: string) => {
+  const buildResumoVendaLink = (numero: string) => {
+    const linkRelative = `/financeiro/orcamentos/resumo/${numero}`;
+    const linkAbsolute = typeof window !== "undefined" ? `${window.location.origin}${linkRelative}` : linkRelative;
+    return { linkRelative, linkAbsolute };
+  };
+
+  const formatRoteiroDetalhes = (orcamento: Awaited<ReturnType<typeof buscarOrcamentoPorNumero>>) => {
     const itensCount = Array.isArray(orcamento.itens) ? orcamento.itens.length : 0;
     const passageirosCount = Array.isArray(orcamento.passageiros) ? orcamento.passageiros.length : 0;
     return [
@@ -284,7 +599,6 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       `- Passageiros: ${passageirosCount}`,
       `- Itens: ${itensCount}`,
       `- Forma de pagamento: ${orcamento.formaPagamento || "Não informada"}`,
-      `- Link do roteiro: ${linkAbsolute}`,
     ].join("\n");
   };
 
@@ -295,8 +609,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       return acc + Math.max(subtotal - desconto, 0);
     }, 0);
 
-    const resumoPath = `/financeiro/orcamentos/resumo/${orcamento.numero}`;
-    const resumoLink = typeof window !== "undefined" ? `${window.location.origin}${resumoPath}` : resumoPath;
+    const { linkAbsolute: resumoLink } = buildResumoVendaLink(orcamento.numero);
 
     return [
       "Ficha da venda",
@@ -381,6 +694,20 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     ].join("\n");
   };
 
+  const formatLeadDetalhes = (lead: Lead) => {
+    return [
+      "Ficha do lead",
+      `- Nome: ${normalizeDisplayValue(lead.nome, "Não informado")}`,
+      `- Email: ${normalizeDisplayValue(lead.email, "Não informado")}`,
+      `- WhatsApp: ${normalizeDisplayValue(lead.whatsapp, "Não informado")}`,
+      `- Status: ${normalizeDisplayValue(lead.status, "Não informado")}`,
+      `- Status CRM: ${normalizeDisplayValue(lead.statusCrm, "Não informado")}`,
+      `- Viagens: ${Number(lead.viagens ?? 0)}`,
+      `- Atendente: ${normalizeDisplayValue(lead.atendente, "Não informado")}`,
+      `- Criado em: ${normalizeDisplayValue(lead.criadoEm, "Não informado")}`,
+    ].join("\n");
+  };
+
   const resetChat = () => {
     setMessages(initialMessages);
     setInput("");
@@ -395,9 +722,19 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setIsRoteiroConsultaFlow(false);
     setStatusPickerMode(null);
     setSelectedConversationTopic(null);
-    setDestinationInput("");
-    setDestinationOptions(destinationBaseOptions);
-    setIsLoadingDestinations(false);
+    setSelectedCountry("");
+    setSelectedState("");
+    setSelectedCity("");
+    setTripStartDate("");
+    setTripEndDate("");
+    setTripTravelers("");
+    setSelectedBudgetRange("");
+    setSelectedPassengerProfile("");
+    setSelectedTravelFocusPreset("");
+    setCustomTravelFocus("");
+    setPeriodStartDate("");
+    setPeriodEndDate("");
+    setContextualStepIndex(0);
   };
 
   const loadDestinationOptions = async () => {
@@ -405,6 +742,75 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
     try {
       const orcamentos = await listarOrcamentos();
+      const viagensEfetuadas = orcamentos.filter((item) => normalizeText(item.statusViagem || "") === normalizeText("Finalizada"));
+      const rankingSource = viagensEfetuadas.length > 0 ? viagensEfetuadas : orcamentos;
+
+      const stateSet = new Set<string>();
+      const citySet = new Set<string>();
+      const nextStatesByCountry = new Map<string, Set<string>>();
+      const nextCitiesByCountryState = new Map<string, Set<string>>();
+      const nextCitiesByCountry = new Map<string, Set<string>>();
+
+      rankingSource.forEach((item) => {
+        const parts = parseDestinoParts(String(item.destino || ""));
+        if (parts.state) {
+          stateSet.add(parts.state);
+        }
+        if (parts.city) {
+          citySet.add(parts.city);
+        }
+        if (parts.country && parts.state) {
+          const stateKey = parts.country;
+          const existingStates = nextStatesByCountry.get(stateKey) || new Set<string>();
+          existingStates.add(parts.state);
+          nextStatesByCountry.set(stateKey, existingStates);
+        }
+        if (parts.country && parts.city) {
+          const countryKey = parts.country;
+          const existingCountryCities = nextCitiesByCountry.get(countryKey) || new Set<string>();
+          existingCountryCities.add(parts.city);
+          nextCitiesByCountry.set(countryKey, existingCountryCities);
+        }
+        if (parts.country && parts.state && parts.city) {
+          const key = `${parts.country}::${parts.state}`;
+          const existingCities = nextCitiesByCountryState.get(key) || new Set<string>();
+          existingCities.add(parts.city);
+          nextCitiesByCountryState.set(key, existingCities);
+        }
+      });
+
+      const statesFromTrips = Array.from(stateSet).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30);
+      const citiesFromTrips = Array.from(citySet).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30);
+
+      setTravelStatesFromSystem(
+        statesFromTrips.length > 0
+          ? statesFromTrips
+          : topDestinationStates.map((item) => item.state).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
+      );
+      setTravelCitiesFromSystem(
+        citiesFromTrips.length > 0
+          ? citiesFromTrips
+          : topDestinationCities.map((item) => item.city).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
+      );
+      setTravelStatesByCountry(
+        Array.from(nextStatesByCountry.entries()).reduce<Record<string, string[]>>((acc, [country, values]) => {
+          acc[country] = Array.from(values).sort((a, b) => a.localeCompare(b, "pt-BR"));
+          return acc;
+        }, {}),
+      );
+      setTravelCitiesByCountry(
+        Array.from(nextCitiesByCountry.entries()).reduce<Record<string, string[]>>((acc, [country, values]) => {
+          acc[country] = Array.from(values).sort((a, b) => a.localeCompare(b, "pt-BR"));
+          return acc;
+        }, {}),
+      );
+      setTravelCitiesByCountryState(
+        Array.from(nextCitiesByCountryState.entries()).reduce<Record<string, string[]>>((acc, [key, values]) => {
+          acc[key] = Array.from(values).sort((a, b) => a.localeCompare(b, "pt-BR"));
+          return acc;
+        }, {}),
+      );
+
       const fromRoteiros: DestinationOption[] = orcamentos
         .map((item) => String(item.destino || "").trim())
         .filter((value) => value && !/^sem destino$/i.test(value))
@@ -413,7 +819,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       const merged = [...destinationBaseOptions, ...fromRoteiros];
       const uniqueMap = new Map<string, DestinationOption>();
       merged.forEach((option) => {
-        const key = option.value.toLowerCase();
+        const key = `${option.group}|${(option.country || "").toLowerCase()}|${(option.state || "").toLowerCase()}|${option.value.toLowerCase()}`;
         if (!uniqueMap.has(key)) {
           uniqueMap.set(key, option);
         }
@@ -422,6 +828,11 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       setDestinationOptions(Array.from(uniqueMap.values()));
     } catch {
       setDestinationOptions(destinationBaseOptions);
+      setTravelStatesFromSystem(topDestinationStates.map((item) => item.state).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30));
+      setTravelCitiesFromSystem(topDestinationCities.map((item) => item.city).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30));
+      setTravelStatesByCountry({});
+      setTravelCitiesByCountry({});
+      setTravelCitiesByCountryState({});
     } finally {
       setIsLoadingDestinations(false);
     }
@@ -491,7 +902,36 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     return { message: header, choices };
   };
   const contextualSelectedCount = contextualFieldKeys.filter((fieldKey) => !!quickContext[fieldKey]).length;
-  const hasAllContextualSelections = contextualFieldKeys.length > 0 && contextualSelectedCount === contextualFieldKeys.length;
+  const periodStartDateParsed = parseBrDate(periodStartDate);
+  const periodEndDateParsed = parseBrDate(periodEndDate);
+  const isPeriodFormatInvalid =
+    contextualQuestionKeys.includes("period") &&
+    ((periodStartDate.trim().length > 0 && !periodStartDateParsed) || (periodEndDate.trim().length > 0 && !periodEndDateParsed));
+  const isPeriodRangeInvalid =
+    contextualQuestionKeys.includes("period") && !!periodStartDateParsed && !!periodEndDateParsed && periodEndDateParsed < periodStartDateParsed;
+  const hasAllContextualSelections =
+    contextualQuestionKeys.length > 0 &&
+    contextualQuestions.every((question) => isContextualQuestionAnswered(question)) &&
+    !isPeriodFormatInvalid &&
+    !isPeriodRangeInvalid;
+  const isCurrentQuestionAnswered = currentContextualQuestion ? isContextualQuestionAnswered(currentContextualQuestion) : false;
+
+  useEffect(() => {
+    setContextualStepIndex(0);
+  }, [lastAiMessageIndex]);
+
+  useEffect(() => {
+    if (contextualQuestions.length === 0) {
+      if (contextualStepIndex !== 0) {
+        setContextualStepIndex(0);
+      }
+      return;
+    }
+
+    if (contextualStepIndex > contextualQuestions.length - 1) {
+      setContextualStepIndex(contextualQuestions.length - 1);
+    }
+  }, [contextualQuestions.length, contextualStepIndex]);
 
   const sendMessage = async (rawText: string) => {
     const trimmedInput = rawText.trim();
@@ -506,7 +946,19 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setSelectedRoteiro(null);
     setStatusPickerMode(null);
     setSelectedConversationTopic(null);
-    setDestinationInput("");
+    setSelectedCountry("");
+    setSelectedState("");
+    setSelectedCity("");
+    setTripStartDate("");
+    setTripEndDate("");
+    setTripTravelers("");
+    setSelectedBudgetRange("");
+    setSelectedPassengerProfile("");
+    setSelectedTravelFocusPreset("");
+    setCustomTravelFocus("");
+    setPeriodStartDate("");
+    setPeriodEndDate("");
+    setContextualStepIndex(0);
 
     const userMessage: ChatMessage = { sender: "user", text: trimmedInput };
     const nextMessages = [...messages, userMessage];
@@ -517,7 +969,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
     try {
       const { reply } = await enviarMensagemIAConversacional(trimmedInput, "web:ai-chat");
-      setMessages((prev) => [...prev, { sender: "ai", text: reply }]);
+      const sanitizedReply = sanitizeAiReply(reply);
+      setMessages((prev) => [...prev, { sender: "ai", text: sanitizedReply || reply }]);
     } catch (error) {
       const fallbackMessage =
         error instanceof Error
@@ -533,7 +986,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     await sendMessage(input);
   };
 
-  const handleStartMainOption = async (option: "Consultas" | "Criar" | "Escreva" | "IniciarConversa") => {
+  const handleStartMainOption = async (option: "Consultas" | "Escreva" | "IniciarConversa") => {
     if (isSending) {
       return;
     }
@@ -543,17 +996,9 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       return;
     }
 
-    if (option === "Criar") {
-      setIsRoteiroConsultaFlow(false);
-      appendUserMessage("Criar");
-      await sendMessage("Quero criar um novo cadastro.");
-      return;
-    }
-
     if (option === "IniciarConversa") {
       setIsRoteiroConsultaFlow(false);
       setSelectedConversationTopic(null);
-      setDestinationInput("");
       setStartMenuStep("conversation_topic");
       return;
     }
@@ -569,28 +1014,40 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
     setSelectedConversationTopic(topic);
 
-    if (topic === "Viagens" || topic === "Roteiros") {
-      setDestinationInput("");
-      setStartMenuStep("destination");
-      await loadDestinationOptions();
-      return;
-    }
-
-    if (topic === "Outros") {
-      await sendMessage("Quero iniciar uma conversa sobre outros assuntos.");
-      return;
-    }
-
-    await sendMessage(`Quero iniciar uma conversa sobre ${topic.toLowerCase()}.`);
+    setSelectedCountry("");
+    setSelectedState("");
+    setSelectedCity("");
+    setTripStartDate("");
+    setTripEndDate("");
+    setTripTravelers("");
+    setSelectedBudgetRange("");
+    setSelectedPassengerProfile("");
+    setSelectedTravelFocusPreset("");
+    setCustomTravelFocus("");
+    setStartMenuStep("destination");
+    await loadDestinationOptions();
   };
 
   const handleDestinationContinue = async () => {
-    const destination = destinationInput.trim();
-    if (!selectedConversationTopic || !destination || isSending) {
+    if (
+      !selectedConversationTopic ||
+      isSending ||
+      !hasFullDestinationSelection ||
+      !tripStartDate ||
+      !tripEndDate ||
+      !tripTravelers.trim() ||
+      !selectedBudgetRange ||
+      !selectedPassengerProfile ||
+      !selectedTravelFocus ||
+      isTripDateRangeInvalid
+    ) {
       return;
     }
 
-    await sendMessage(`Quero conversar sobre ${selectedConversationTopic.toLowerCase()} com destino em ${destination}.`);
+    const destinationSummary = selectedDestinationParts.length > 0 ? selectedDestinationParts.join(" / ") : "não informado";
+    await sendMessage(
+      `Crie um roteiro com os dados: destino ${destinationSummary}; data da viagem ${tripStartDate} a ${tripEndDate}; viajantes ${tripTravelers}; faixa de orçamento ${selectedBudgetRange}; perfil da viagem ${selectedPassengerProfile}; foco da viagem ${selectedTravelFocus}.`,
+    );
   };
 
   const handleConsultaOptionSelect = async (option: ConsultaOption) => {
@@ -630,6 +1087,42 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setSelectedRoteiro(null);
     setStatusPickerMode(null);
 
+    if (choice.source === "Leads") {
+      setIsSending(true);
+
+      try {
+        const [nameRaw, emailRaw, statusRaw] = choice.label.split("|");
+        const targetName = normalizeText(String(nameRaw || "").trim());
+        const targetEmail = normalizeText(normalizeDisplayValue(emailRaw, ""));
+        const targetStatus = normalizeText(normalizeDisplayValue(statusRaw, ""));
+        const leads = await listarLeads();
+
+        const lead =
+          leads.find((item) => {
+            if (normalizeText(item.nome) !== targetName) {
+              return false;
+            }
+
+            const sameEmail = !targetEmail || normalizeText(normalizeDisplayValue(item.email, "")) === targetEmail;
+            const sameStatus = !targetStatus || normalizeText(normalizeDisplayValue(item.status, "")) === targetStatus;
+            return sameEmail && sameStatus;
+          }) ||
+          leads.find((item) => normalizeText(item.nome).includes(targetName) || targetName.includes(normalizeText(item.nome)));
+
+        if (!lead) {
+          throw new Error("Lead não encontrado.");
+        }
+
+        appendAiMessage(formatLeadDetalhes(lead));
+      } catch (error) {
+        appendAiMessage(error instanceof Error ? error.message : "Não foi possível exibir os detalhes do lead selecionado.");
+      } finally {
+        setIsSending(false);
+      }
+
+      return;
+    }
+
     if (choice.source !== "Roteiros" && choice.source !== "Vendas" && choice.source !== "Cadastros") {
       await sendMessage(choice.prompt);
       return;
@@ -655,7 +1148,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           }
           const link = `${origin}/cadastros/clientes?editId=${item.id}`;
           appendAiMessage(formatClienteDetalhes(item, link));
-          setSelectedCadastroAction({ link, label: "Abrir tela Editar Cliente" });
+          setSelectedCadastroAction(null);
         } else if (entity === "Fornecedor") {
           const fornecedores = await listarFornecedores();
           const target = normalizeText(name);
@@ -729,13 +1222,14 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       const links = buildRoteiroLinks(numero);
 
       if (choice.source === "Roteiros") {
-        appendAiMessage(formatRoteiroDetalhes(orcamento, links.linkAbsolute));
+        appendAiMessage(formatRoteiroDetalhes(orcamento));
       } else {
         appendAiMessage(formatVendaDetalhes(orcamento));
       }
 
       setSelectedRoteiro({
         id: orcamento.id,
+        source: choice.source,
         numero,
         cliente,
         status: orcamento.status,
@@ -764,12 +1258,31 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setQuickContext(updatedContext);
   };
 
+  const handlePeriodDateChange = (nextStartDate: string, nextEndDate: string) => {
+    setPeriodStartDate(nextStartDate);
+    setPeriodEndDate(nextEndDate);
+
+    setQuickContext((prev) => ({
+      ...prev,
+      period: parseBrDate(nextStartDate) && parseBrDate(nextEndDate) ? `${nextStartDate} a ${nextEndDate}` : "",
+    }));
+  };
+
   const handleContextualContinue = async () => {
-    if (isSending || !hasAllContextualSelections) {
+    if (isSending || !currentContextualQuestion || !isCurrentQuestionAnswered || isPeriodFormatInvalid || isPeriodRangeInvalid) {
       return;
     }
 
-    const composedMessage = contextualFieldKeys
+    if (contextualStepIndex < contextualQuestions.length - 1) {
+      setContextualStepIndex((prev) => prev + 1);
+      return;
+    }
+
+    if (!hasAllContextualSelections) {
+      return;
+    }
+
+    const composedMessage = contextualQuestionKeys
       .map((fieldKey) => `${quickQuestionLabelByKey[fieldKey]}: ${quickContext[fieldKey]}`)
       .join("; ");
     await sendMessage(`${composedMessage}.`);
@@ -783,35 +1296,21 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     await sendMessage(intent.buildReply(value));
   };
 
-  const handleRoteiroQuickAction = async (action: "ver_venda" | "atualizar_status" | "atualizar_status_viagem" | "abrir_cliente" | "abrir_roteiro") => {
+  const handleRoteiroQuickAction = async (action: "alterar_status" | "atualizar_status" | "atualizar_status_viagem") => {
     if (!selectedRoteiro || isSending) {
       return;
     }
 
-    if (action === "abrir_roteiro") {
-      window.open(selectedRoteiro.linkAbsolute, "_blank", "noopener,noreferrer");
-      return;
-    }
-
-    if (action === "ver_venda") {
-      setStatusPickerMode(null);
-      appendUserMessage(`Quero ver a venda do roteiro ${selectedRoteiro.numero}.`);
-      setIsSending(true);
-
-      try {
-        const venda = await buscarOrcamentoPorNumero(selectedRoteiro.numero);
-        appendAiMessage(formatVendaDetalhes(venda));
-      } catch (error) {
-        appendAiMessage(error instanceof Error ? error.message : "Não foi possível carregar os dados da venda.");
-      } finally {
-        setIsSending(false);
-      }
+    if (action === "alterar_status") {
+      setStatusPickerMode("menu");
+      appendAiMessage(`Selecione qual status deseja alterar no roteiro ${selectedRoteiro.numero}.`);
       return;
     }
 
     if (action === "atualizar_status") {
       setStatusPickerMode("comercial");
-      appendAiMessage(`Selecione o novo status comercial do roteiro ${selectedRoteiro.numero}.`);
+      const itemLabel = selectedRoteiro.source === "Vendas" ? "venda" : "roteiro";
+      appendAiMessage(`Selecione o novo status comercial da ${itemLabel} ${selectedRoteiro.numero}.`);
       return;
     }
 
@@ -821,30 +1320,6 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       return;
     }
 
-    setStatusPickerMode(null);
-    appendUserMessage(`Quero abrir o cadastro do cliente ${selectedRoteiro.cliente}.`);
-    setIsSending(true);
-
-    try {
-      const clientes = await listarClientes();
-      const alvo = normalizeText(selectedRoteiro.cliente);
-      const cliente =
-        clientes.find((item) => normalizeText(item.nomeCompleto) === alvo) ||
-        clientes.find((item) => normalizeText(item.nomeCompleto).includes(alvo) || alvo.includes(normalizeText(item.nomeCompleto)));
-
-      const cadastroPath = "/cadastros/clientes";
-      const cadastroLink = typeof window !== "undefined" ? `${window.location.origin}${cadastroPath}` : cadastroPath;
-
-      if (cliente) {
-        appendAiMessage(formatClienteDetalhes(cliente, cadastroLink));
-      } else {
-        appendAiMessage(`Não encontrei cadastro exato para ${selectedRoteiro.cliente}. Abra em: ${cadastroLink}`);
-      }
-    } catch (error) {
-      appendAiMessage(error instanceof Error ? error.message : "Não foi possível carregar os dados do cliente.");
-    } finally {
-      setIsSending(false);
-    }
   };
 
   const handleRoteiroStatusSelect = async (newStatus: StatusOrc) => {
@@ -857,11 +1332,17 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
     try {
       const updated = await atualizarOrcamento(selectedRoteiro.id, { status: newStatus });
-      setSelectedRoteiro((prev) => (prev ? { ...prev, status: updated.status } : prev));
-      appendAiMessage(`Status atualizado com sucesso para ${updated.status}.`);
+      const itemLabel = selectedRoteiro.source === "Vendas" ? "da venda" : "do roteiro";
+      appendAiMessage(`Status comercial ${itemLabel} atualizado com sucesso para ${updated.status}.`);
+      setSelectedRoteiro(null);
+      setSelectedCadastroAction(null);
       setStatusPickerMode(null);
     } catch (error) {
-      appendAiMessage(error instanceof Error ? error.message : "Não foi possível atualizar o status do roteiro.");
+      const fallbackMessage =
+        selectedRoteiro.source === "Vendas"
+          ? "Não foi possível atualizar o status da venda."
+          : "Não foi possível atualizar o status do roteiro.";
+      appendAiMessage(error instanceof Error ? error.message : fallbackMessage);
     } finally {
       setIsSending(false);
     }
@@ -877,8 +1358,9 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
     try {
       const updated = await atualizarOrcamento(selectedRoteiro.id, { statusViagem: newStatusViagem });
-      setSelectedRoteiro((prev) => (prev ? { ...prev, statusViagem: updated.statusViagem } : prev));
       appendAiMessage(`Status da viagem atualizado com sucesso para ${updated.statusViagem || newStatusViagem}.`);
+      setSelectedRoteiro(null);
+      setSelectedCadastroAction(null);
       setStatusPickerMode(null);
     } catch (error) {
       appendAiMessage(error instanceof Error ? error.message : "Não foi possível atualizar o status da viagem.");
@@ -895,12 +1377,28 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     window.open(selectedCadastroAction.link, "_blank", "noopener,noreferrer");
   };
 
+  const handleOpenRoteiro = () => {
+    if (!selectedRoteiro) {
+      return;
+    }
+
+    window.open(selectedRoteiro.linkAbsolute, "_blank", "noopener,noreferrer");
+  };
+
+  const handleOpenResumo = () => {
+    if (!selectedRoteiro) {
+      return;
+    }
+
+    const { linkAbsolute } = buildResumoVendaLink(selectedRoteiro.numero);
+    window.open(linkAbsolute, "_blank", "noopener,noreferrer");
+  };
+
   return (
     <Card className={`${isMobile ? 'h-full' : 'h-[80vh]'} flex flex-col p-4`}>
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Bot className="w-6 h-6 text-blue-600" />
-          <h3 className="font-semibold text-lg text-gray-900">Agente 321Go</h3>
           <Button type="button" variant="ghost" size="icon" className="h-7 w-7 text-gray-500 hover:text-gray-800" onClick={resetChat} disabled={isSending} title="Novo chat">
             <MessageSquarePlus className="w-4 h-4" />
           </Button>
@@ -923,46 +1421,26 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
               <p className="text-sm text-gray-700">Como deseja continuar?</p>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-col gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 px-2"
+                  className="h-9 w-full justify-start px-3 text-left"
                   onClick={() => handleStartMainOption("Consultas")}
                   disabled={isSending}
                 >
-                  Consultas
+                  Ver consultas
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-7 px-2"
-                  onClick={() => handleStartMainOption("Criar")}
-                  disabled={isSending}
-                >
-                  Criar
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2"
+                  className="h-9 w-full justify-start px-3 text-left"
                   onClick={() => handleStartMainOption("IniciarConversa")}
                   disabled={isSending}
                 >
-                    Mais opções
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => handleStartMainOption("Escreva")}
-                  disabled={isSending}
-                >
-                  Escreva o que precisa
+                  Planejar viagem
                 </Button>
               </div>
             </div>
@@ -973,30 +1451,20 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
               <p className="text-sm text-gray-700">Selecione uma consulta:</p>
-              <div className="flex flex-wrap gap-2">
+              <div className={optionGroupClass}>
                 {["Leads", "Roteiros", "Vendas", "Cadastros"].map((option) => (
                   <Button
                     key={`consulta-${option}`}
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 px-2"
+                    className={optionButtonClass}
                     onClick={() => handleConsultaOptionSelect(option as ConsultaOption)}
                     disabled={isSending}
                   >
                     {option}
                   </Button>
                 ))}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => setStartMenuStep("main")}
-                  disabled={isSending}
-                >
-                  Voltar
-                </Button>
               </div>
             </div>
           </div>
@@ -1006,30 +1474,20 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
               <p className="text-sm text-gray-700">Escolha o tipo de conversa:</p>
-              <div className="flex flex-wrap gap-2">
+              <div className={optionGroupClass}>
                 {conversationTopics.map((topic) => (
                   <Button
                     key={`conversation-topic-${topic}`}
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 px-2"
+                    className={optionButtonClass}
                     onClick={() => handleConversationTopicSelect(topic)}
                     disabled={isSending || isLoadingDestinations}
                   >
                     {topic}
                   </Button>
                 ))}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => setStartMenuStep("main")}
-                  disabled={isSending || isLoadingDestinations}
-                >
-                  Voltar
-                </Button>
               </div>
             </div>
           </div>
@@ -1037,42 +1495,176 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
         {startMenuStep === "destination" && messages.length >= 1 && (
           <div className="flex justify-start">
-            <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
-              <p className="text-sm text-gray-700">Selecione o destino ({selectedConversationTopic}):</p>
-              <Input
-                value={destinationInput}
-                onChange={(event) => setDestinationInput(event.target.value)}
-                placeholder="Digite país, estado ou cidade"
-                list="ai-destination-options"
-                disabled={isSending || isLoadingDestinations}
-              />
-              <datalist id="ai-destination-options">
-                {destinationOptions.map((option) => (
-                  <option key={`dest-${option.group}-${option.value}`} value={option.value}>
-                    {option.group}
-                  </option>
-                ))}
-              </datalist>
-              <p className="text-xs text-gray-500">Inclui destinos por país/estado/cidade e destinos usados em roteiros.</p>
-              <div className="flex gap-2">
+            <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-3">
+              <p className="text-sm text-gray-700">Selecione o destino:</p>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">Data da Viagem</p>
+                <Input
+                  type="date"
+                  value={tripStartDate}
+                  onChange={(event) => setTripStartDate(event.target.value)}
+                  disabled={isSending || isLoadingDestinations}
+                />
+                <Input
+                  type="date"
+                  value={tripEndDate}
+                  onChange={(event) => setTripEndDate(event.target.value)}
+                  disabled={isSending || isLoadingDestinations}
+                />
+                {isTripDateRangeInvalid && <p className="text-xs text-red-500">A data final deve ser maior ou igual à data inicial.</p>}
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">País</p>
+                <select
+                  value={selectedCountry}
+                  onChange={(event) => {
+                    setSelectedCountry(event.target.value);
+                    setSelectedState("");
+                    setSelectedCity("");
+                  }}
+                  disabled={isSending || isLoadingDestinations}
+                  className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="">Selecione</option>
+                  {countryOptions.map((option) => (
+                    <option key={`country-${option}`} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">Estado</p>
+                <select
+                  value={selectedState}
+                  onChange={(event) => {
+                    setSelectedState(event.target.value);
+                    setSelectedCity("");
+                  }}
+                  disabled={isSending || isLoadingDestinations || !selectedCountry}
+                  className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="">Selecione</option>
+                  {stateOptions.map((option) => (
+                    <option key={`state-${option}`} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">Cidade</p>
+                <select
+                  value={selectedCity}
+                  onChange={(event) => setSelectedCity(event.target.value)}
+                  disabled={isSending || isLoadingDestinations || !selectedState}
+                  className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="">Selecione</option>
+                  {cityOptions.map((option) => (
+                    <option key={`city-${option}`} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">Viajantes</p>
+                <select
+                  value={tripTravelers}
+                  onChange={(event) => setTripTravelers(event.target.value)}
+                  disabled={isSending || isLoadingDestinations}
+                  className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="">Selecione</option>
+                  {travelerQuantityOptions.map((option) => (
+                    <option key={`travelers-${option}`} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">Faixa de orçamento</p>
+                <select
+                  value={selectedBudgetRange}
+                  onChange={(event) => setSelectedBudgetRange(event.target.value as BudgetRange | "")}
+                  disabled={isSending || isLoadingDestinations}
+                  className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="">Selecione</option>
+                  {budgetRangeOptions.map((option) => (
+                    <option key={`budget-range-${option}`} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">Perfil da viagem</p>
+                <select
+                  value={selectedPassengerProfile}
+                  onChange={(event) => setSelectedPassengerProfile(event.target.value as PassengerProfile | "")}
+                  disabled={isSending || isLoadingDestinations}
+                  className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="">Selecione</option>
+                  {passengerProfileOptions.map((option) => (
+                    <option key={`passenger-profile-${option}`} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs text-gray-600">Foco da viagem</p>
+                <select
+                  value={selectedTravelFocusPreset}
+                  onChange={(event) => {
+                    const nextValue = event.target.value as TravelFocusPreset | "";
+                    setSelectedTravelFocusPreset(nextValue);
+                    if (nextValue !== "Digitar manualmente") {
+                      setCustomTravelFocus("");
+                    }
+                  }}
+                  disabled={isSending || isLoadingDestinations}
+                  className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
+                >
+                  <option value="">Selecione</option>
+                  {travelFocusPresetOptions.map((option) => (
+                    <option key={`travel-focus-${option}`} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+                {selectedTravelFocusPreset === "Digitar manualmente" && (
+                  <Input
+                    type="text"
+                    value={customTravelFocus}
+                    onChange={(event) => setCustomTravelFocus(event.target.value)}
+                    placeholder="Digite o foco da viagem"
+                    disabled={isSending || isLoadingDestinations}
+                  />
+                )}
+              </div>
+
+              <div className={optionGroupClass}>
                 <Button
                   type="button"
                   size="sm"
-                  className="h-8 px-3 bg-blue-600 hover:bg-blue-700"
+                  className={`${isMobile ? "h-9 w-full" : "h-8 px-3"} bg-blue-600 hover:bg-blue-700`}
                   onClick={handleDestinationContinue}
-                  disabled={!destinationInput.trim() || isSending || isLoadingDestinations}
+                  disabled={!isTravelFormComplete || isSending || isLoadingDestinations}
                 >
                   Continuar
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-8 px-3"
-                  onClick={() => setStartMenuStep("conversation_topic")}
-                  disabled={isSending || isLoadingDestinations}
-                >
-                  Voltar
                 </Button>
               </div>
             </div>
@@ -1083,64 +1675,81 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
               <p className="text-sm text-gray-700">{consultaChoicesTitle}: selecione uma opção</p>
-              <div className="flex flex-wrap gap-2 max-h-56 overflow-y-auto pr-1">
+              <div className={`${optionGroupClass} max-h-56 overflow-y-auto pr-1`}>
                 {consultaChoices.map((choice) => (
                   <Button
                     key={`consulta-choice-${choice.label}`}
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-auto px-2 py-1 text-left whitespace-normal"
+                    className={isMobile ? "h-auto w-full justify-start px-3 py-2 text-left whitespace-normal" : "h-auto px-2 py-1 text-left whitespace-normal"}
                     onClick={() => handleConsultaChoiceSelect(choice)}
                     disabled={isSending}
                   >
                     {choice.label}
                   </Button>
                 ))}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => {
-                    setConsultaChoices([]);
-                    setConsultaChoicesTitle("");
-                  }}
-                  disabled={isSending}
-                >
-                  Fechar opções
+              </div>
+            </div>
+          </div>
+        )}
+
+        {selectedRoteiro && selectedRoteiro.source === "Roteiros" && statusPickerMode === null && (
+          <div className="flex justify-start">
+            <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
+              <div className={optionGroupClass}>
+                <Button type="button" variant="outline" size="sm" className={optionButtonClass} onClick={handleOpenRoteiro} disabled={isSending}>
+                  Abrir Roteiro
+                </Button>
+                <Button type="button" variant="outline" size="sm" className={optionButtonClass} onClick={() => handleRoteiroQuickAction("alterar_status")} disabled={isSending}>
+                  Alterar status
                 </Button>
               </div>
             </div>
           </div>
         )}
 
-        {selectedRoteiro && (
+        {selectedRoteiro && selectedRoteiro.source === "Vendas" && statusPickerMode === null && (
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
-              <p className="text-sm text-gray-700">Informe o Status Atual:</p>
-              <p className="text-xs text-gray-500">- Status comercial: {selectedRoteiro.status}</p>
-              <p className="text-xs text-gray-500">- Status da viagem: {selectedRoteiro.statusViagem || "Não informado"}</p>
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" size="sm" className="h-7 px-2" onClick={() => handleRoteiroQuickAction("ver_venda")} disabled={isSending}>
-                  Ver venda
+              <div className={optionGroupClass}>
+                <Button type="button" variant="outline" size="sm" className={optionButtonClass} onClick={handleOpenResumo} disabled={isSending}>
+                  Abrir Resumo
                 </Button>
-                <Button type="button" variant="outline" size="sm" className="h-7 px-2" onClick={() => handleRoteiroQuickAction("atualizar_status")} disabled={isSending}>
-                  Alterar status comercial
-                </Button>
-                <Button type="button" variant="outline" size="sm" className="h-7 px-2" onClick={() => handleRoteiroQuickAction("atualizar_status_viagem")} disabled={isSending}>
-                  Alterar status da viagem
-                </Button>
-                <Button type="button" variant="outline" size="sm" className="h-7 px-2" onClick={() => handleRoteiroQuickAction("abrir_cliente")} disabled={isSending}>
-                  Abrir cliente
-                </Button>
-                <Button type="button" variant="outline" size="sm" className="h-7 px-2" onClick={() => handleRoteiroQuickAction("abrir_roteiro")} disabled={isSending}>
-                  Abrir roteiro
+                <Button type="button" variant="outline" size="sm" className={optionButtonClass} onClick={() => handleRoteiroQuickAction("atualizar_status")} disabled={isSending}>
+                  Alterar status
                 </Button>
               </div>
-              <a className="text-xs text-blue-700 underline break-all" href={selectedRoteiro.linkAbsolute} target="_blank" rel="noreferrer">
-                {selectedRoteiro.linkAbsolute}
-              </a>
+            </div>
+          </div>
+        )}
+
+        {selectedRoteiro && selectedRoteiro.source === "Roteiros" && statusPickerMode === "menu" && (
+          <div className="flex justify-start">
+            <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
+              <p className="text-sm text-gray-700">Escolha qual status deseja alterar:</p>
+              <div className={optionGroupClass}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={optionButtonClass}
+                  onClick={() => handleRoteiroQuickAction("atualizar_status")}
+                  disabled={isSending}
+                >
+                  Comercial
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className={optionButtonClass}
+                  onClick={() => handleRoteiroQuickAction("atualizar_status_viagem")}
+                  disabled={isSending}
+                >
+                  Viagem
+                </Button>
+              </div>
             </div>
           </div>
         )}
@@ -1148,12 +1757,11 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
         {selectedCadastroAction && (
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
-              <p className="text-sm text-gray-700">Ações do cadastro</p>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 px-2"
+                className={optionButtonClass}
                 onClick={handleOpenCadastro}
                 disabled={isSending}
               >
@@ -1163,67 +1771,47 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           </div>
         )}
 
-        {selectedRoteiro && statusPickerMode === "comercial" && (
+        {selectedRoteiro && (selectedRoteiro.source === "Roteiros" || selectedRoteiro.source === "Vendas") && statusPickerMode === "comercial" && (
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
               <p className="text-sm text-gray-700">Escolha o novo status comercial:</p>
-              <div className="flex flex-wrap gap-2">
+              <div className={optionGroupClass}>
                 {roteiroStatusOptions.map((status) => (
                   <Button
                     key={`roteiro-status-${status}`}
                     type="button"
                     variant={selectedRoteiro.status === status ? "default" : "outline"}
                     size="sm"
-                    className="h-7 px-2"
+                    className={optionButtonClass}
                     onClick={() => handleRoteiroStatusSelect(status)}
                     disabled={isSending}
                   >
                     {status}
                   </Button>
                 ))}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => setStatusPickerMode(null)}
-                  disabled={isSending}
-                >
-                  Cancelar
-                </Button>
               </div>
             </div>
           </div>
         )}
 
-        {selectedRoteiro && statusPickerMode === "viagem" && (
+        {selectedRoteiro && selectedRoteiro.source === "Roteiros" && statusPickerMode === "viagem" && (
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
               <p className="text-sm text-gray-700">Escolha o novo status da viagem:</p>
-              <div className="flex flex-wrap gap-2">
+              <div className={optionGroupClass}>
                 {roteiroStatusViagemOptions.map((statusViagem) => (
                   <Button
                     key={`roteiro-status-viagem-${statusViagem}`}
                     type="button"
                     variant={selectedRoteiro.statusViagem === statusViagem ? "default" : "outline"}
                     size="sm"
-                    className="h-7 px-2"
+                    className={optionButtonClass}
                     onClick={() => handleRoteiroStatusViagemSelect(statusViagem)}
                     disabled={isSending}
                   >
                     {statusViagem}
                   </Button>
                 ))}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => setStatusPickerMode(null)}
-                  disabled={isSending}
-                >
-                  Cancelar
-                </Button>
               </div>
             </div>
           </div>
@@ -1232,55 +1820,59 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
         {shouldShowContextualQuickReply && (
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
-              <p className="text-sm text-gray-700">
-                {contextualDestinationHint
-                  ? `Para montar sugestões de viagem para ${contextualDestinationHint}, complete os dados solicitados:`
-                  : "Complete os dados solicitados para continuar:"}
-              </p>
-              <p className="text-xs text-gray-500">Escolha as opções e clique em Continuar.</p>
-              <p className="text-xs text-gray-500">Selecionados: {contextualSelectedCount}/{contextualFieldKeys.length}</p>
               <div className="space-y-2">
-                {contextualQuestions.map((question) => (
-                  <div key={`contextual-group-${question.key}`} className="space-y-1">
-                    <p className="text-xs text-gray-600">{question.label}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {question.options.map((option) => {
-                        const isSelected = quickContext[question.key].toLowerCase() === option.toLowerCase();
-                        return (
-                          <Button
-                            key={`contextual-${question.key}-${option}`}
-                            type="button"
-                            variant={isSelected ? "default" : "outline"}
-                            size="sm"
-                            className="h-7 px-2"
-                            onClick={() => handleContextualOptionSelect(question.key, option)}
-                            disabled={isSending}
-                          >
-                            {option}
-                          </Button>
-                        );
-                      })}
-                    </div>
+                {currentContextualQuestion && (
+                  <div key={`contextual-group-${currentContextualQuestion.key}`} className="space-y-1">
+                    <p className="text-xs text-gray-600">{currentContextualQuestion.label}</p>
+                    {currentContextualQuestion.key === "period" ? (
+                      <div className="grid grid-cols-1 gap-2">
+                        <Input
+                          type="text"
+                          value={periodStartDate}
+                          onChange={(event) => handlePeriodDateChange(event.target.value, periodEndDate)}
+                          placeholder="dd/mm/aaaa"
+                          disabled={isSending}
+                        />
+                        <Input
+                          type="text"
+                          value={periodEndDate}
+                          onChange={(event) => handlePeriodDateChange(periodStartDate, event.target.value)}
+                          placeholder="dd/mm/aaaa"
+                          disabled={isSending}
+                        />
+                        {isPeriodFormatInvalid && <p className="text-xs text-red-500">Use o formato dd/mm/aaaa.</p>}
+                        {isPeriodRangeInvalid && <p className="text-xs text-red-500">A data final deve ser maior ou igual à data inicial.</p>}
+                      </div>
+                    ) : (
+                      <div className={optionGroupClass}>
+                        {currentContextualQuestion.options.map((option) => {
+                          const isSelected = quickContext[currentContextualQuestion.key].toLowerCase() === option.toLowerCase();
+                          return (
+                            <Button
+                              key={`contextual-${currentContextualQuestion.key}-${option}`}
+                              type="button"
+                              variant={isSelected ? "default" : "outline"}
+                              size="sm"
+                              className={optionButtonClass}
+                              onClick={() => handleContextualOptionSelect(currentContextualQuestion.key, option)}
+                              disabled={isSending}
+                            >
+                              {option}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
-                ))}
+                )}
                 <Button
                   type="button"
                   size="sm"
-                  className="h-8 px-3 bg-blue-600 hover:bg-blue-700"
+                  className={`${isMobile ? "h-9 w-full" : "h-8 px-3"} bg-blue-600 hover:bg-blue-700`}
                   onClick={handleContextualContinue}
-                  disabled={isSending || !hasAllContextualSelections}
+                  disabled={isSending || !isCurrentQuestionAnswered || isPeriodFormatInvalid || isPeriodRangeInvalid}
                 >
                   Continuar
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2"
-                  onClick={() => setDismissedContextualPromptIndex(lastAiMessageIndex)}
-                  disabled={isSending}
-                >
-                  Digitar manualmente
                 </Button>
               </div>
             </div>
@@ -1291,14 +1883,14 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           <div className="flex justify-start">
             <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
               <p className="text-sm text-gray-700">{matchedCategoricalIntent.title}: escolha uma opção</p>
-              <div className="flex flex-wrap gap-2">
+              <div className={optionGroupClass}>
                 {matchedCategoricalIntent.options.map((option) => (
                   <Button
                     key={`categorical-${matchedCategoricalIntent.id}-${option}`}
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 px-2"
+                    className={optionButtonClass}
                     onClick={() => handleCategoricalOptionSelect(matchedCategoricalIntent, option)}
                     disabled={isSending}
                   >
@@ -1309,11 +1901,55 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 px-2"
+                  className={optionButtonClass}
                   onClick={() => setDismissedContextualPromptIndex(lastAiMessageIndex)}
                   disabled={isSending}
                 >
                   Digitar manualmente
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {shouldShowRoteiroFormQuickReply && (
+          <div className="flex justify-start">
+            <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
+              <p className="text-sm text-gray-700">Quer agilizar? Abra o formulário de roteiro:</p>
+              <div className={optionGroupClass}>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  className={`${optionButtonClass} bg-blue-600 hover:bg-blue-700`}
+                  onClick={() => {
+                    void handleConversationTopicSelect("Fazer Roteiro");
+                  }}
+                  disabled={isSending || isLoadingDestinations}
+                >
+                  Fazer Roteiro
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {shouldShowCostEstimateQuickReply && (
+          <div className="flex justify-start">
+            <div className="max-w-xs rounded-lg bg-white shadow-sm px-3 py-2 space-y-2">
+              <p className="text-sm text-gray-700">Quer agilizar? Abra o formulário para estimar custos:</p>
+              <div className={optionGroupClass}>
+                <Button
+                  type="button"
+                  variant="default"
+                  size="sm"
+                  className={`${optionButtonClass} bg-blue-600 hover:bg-blue-700`}
+                  onClick={() => {
+                    void handleConversationTopicSelect("Fazer Roteiro");
+                  }}
+                  disabled={isSending || isLoadingDestinations}
+                >
+                  Estimar custos
                 </Button>
               </div>
             </div>

@@ -61,13 +61,13 @@ export class AiRepository {
   private async callWonderfulAgent(messages: AiMessage[], source?: string): Promise<string> {
     const webhookUrl = (process.env.WONDERFUL_WEBHOOK_URL || '').trim();
     const webhookSecret = (process.env.WONDERFUL_WEBHOOK_SECRET || '').trim();
-    const baseUrl = (process.env.WONDERFUL_BASE_URL || '').trim().replace(/\/+$/g, '');
+    const baseUrl = this.resolveWonderfulBaseUrl(webhookUrl);
     const apiKey = (process.env.WONDERFUL_API_KEY || '').trim();
     const workspaceId = (process.env.WONDERFUL_WORKSPACE_ID || '').trim();
 
-    if (!webhookUrl || !webhookSecret || !baseUrl || !apiKey || !workspaceId) {
+    if (!webhookUrl || !baseUrl || !apiKey || !workspaceId) {
       throw new AiRepositoryError(
-        'Configuracao da Wonderful incompleta. Verifique WONDERFUL_WEBHOOK_URL, WONDERFUL_WEBHOOK_SECRET, WONDERFUL_BASE_URL, WONDERFUL_API_KEY e WONDERFUL_WORKSPACE_ID.',
+        'Configuracao da Wonderful incompleta. Verifique WONDERFUL_WEBHOOK_URL, WONDERFUL_BASE_URL (ou URL valida no webhook), WONDERFUL_API_KEY e WONDERFUL_WORKSPACE_ID.',
         'WONDERFUL_CONFIG_MISSING',
         500,
       );
@@ -75,6 +75,15 @@ export class AiRepository {
 
     const payload = this.buildWonderfulPayload(messages, source);
     const timingProfile = this.resolveWonderfulTimingProfile(source, payload);
+    const shouldLogWebhookDebug = String(process.env.WONDERFUL_DEBUG_PAYLOAD || '').trim() === '1';
+
+    if (shouldLogWebhookDebug) {
+      console.log('[Wonderful][Webhook][Request]', {
+        webhookUrl,
+        source: source || null,
+        payload: this.sanitizePayloadForLog(payload),
+      });
+    }
 
     let createResponse: Response;
     try {
@@ -82,15 +91,23 @@ export class AiRepository {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Webhook-Secret': webhookSecret,
+          ...(webhookSecret ? { 'X-Webhook-Secret': webhookSecret } : {}),
         },
-        body: JSON.stringify({ payload }),
+        body: JSON.stringify(payload),
       });
     } catch {
       throw new AiRepositoryError('Falha ao conectar ao webhook da Wonderful.', 'AI_PROVIDER_UNAVAILABLE', 502);
     }
 
     const createParsed = await this.readPayload<WonderfulWebhookCreateResponse>(createResponse);
+    if (shouldLogWebhookDebug) {
+      console.log('[Wonderful][Webhook][CreateTask]', {
+        status: createResponse.status,
+        ok: createResponse.ok,
+        response: this.sanitizePayloadForLog(createParsed.json || createParsed.text),
+      });
+    }
+
     if (!createResponse.ok) {
       throw new AiRepositoryError(
         createParsed.json?.error?.message || createParsed.text || 'Falha ao iniciar tarefa na Wonderful.',
@@ -102,6 +119,10 @@ export class AiRepository {
     const taskId = String(createParsed.json?.data?.id || '').trim();
     if (!taskId) {
       throw new AiRepositoryError('Wonderful nao retornou o id da tarefa.', 'WONDERFUL_INVALID_RESPONSE', 502);
+    }
+
+    if (shouldLogWebhookDebug) {
+      console.log('[Wonderful][Webhook][TaskId]', { taskId });
     }
 
     const pollIntervalMs = this.resolveWonderfulPollIntervalMs(timingProfile.pollIntervalEnvKey);
@@ -127,6 +148,15 @@ export class AiRepository {
       }
 
       const taskParsed = await this.readPayload<WonderfulTaskResponse>(taskResponse);
+      if (shouldLogWebhookDebug) {
+        console.log('[Wonderful][Webhook][Poll]', {
+          attempt: attempt + 1,
+          status: taskResponse.status,
+          ok: taskResponse.ok,
+          response: this.sanitizePayloadForLog(taskParsed.json || taskParsed.text),
+        });
+      }
+
       if (!taskResponse.ok) {
         throw new AiRepositoryError(
           taskParsed.json?.error?.message || taskParsed.text || 'Falha ao consultar status da tarefa na Wonderful.',
@@ -245,6 +275,57 @@ export class AiRepository {
       };
     }
 
+    if (this.isStructuredTravelRequestPrompt(promptSource)) {
+      const missingFields = this.getStructuredTravelMissingFields(promptSource);
+      if (missingFields.length) {
+        const [last, ...restReversed] = [...missingFields].reverse();
+        const rest = restReversed.reverse();
+        const fieldsText = rest.length ? `${rest.join(', ')} e ${last}` : last;
+
+        throw new AiRepositoryError(
+          `Para montar o roteiro, preencha no formulario: ${fieldsText}.`,
+          'WONDERFUL_MISSING_INFORMATION',
+          400,
+        );
+      }
+    }
+
+    const structuredTravelRequest = this.extractStructuredTravelRequest(promptSource);
+    if (structuredTravelRequest) {
+      const styleParts = [structuredTravelRequest.profile, structuredTravelRequest.focus]
+        .map((item) => String(item || '').trim())
+        .filter(Boolean);
+      const requestProfile = styleParts.join(' - ') || 'nao informado';
+      const requestTravelers = structuredTravelRequest.travelers || this.detectTravelers(promptSource);
+      const requestBudget = structuredTravelRequest.budget || this.detectBudget(promptSource);
+      const requestMessage = this.extractUserMessageFromPrompt(promptSource) || promptSource;
+      const webhookContext = {
+        pais: structuredTravelRequest.country || 'nao informado',
+        estado: structuredTravelRequest.state || 'nao informado',
+        cidade: structuredTravelRequest.city || structuredTravelRequest.destination || 'nao informado',
+        dataInicio: structuredTravelRequest.startDate || 'nao informado',
+        dataFim: structuredTravelRequest.endDate || 'nao informado',
+        viajantes: requestTravelers,
+        orcamento: requestBudget,
+        perfil: requestProfile,
+      };
+
+      return {
+        ...webhookContext,
+        tipoSolicitacao: 'montar_roteiro',
+        mensagem: requestMessage,
+        payload: webhookContext,
+        perfilDetalhado: {
+          estilo: requestProfile,
+          orcamento: requestBudget,
+          viajantes: requestTravelers,
+        },
+        destino: structuredTravelRequest.destination || 'nao informado',
+        dias: structuredTravelRequest.days ?? 3,
+        ...(payloadSource ? { source: payloadSource } : {}),
+      };
+    }
+
     const destino = this.extractWonderfulDestination(promptSource);
     const diasRaw = this.extractLineValue(promptSource, /\b(\d+)\s*dias?\b|dias?\s*[:=]\s*(\d+)/i, true);
     const dias = diasRaw ? Number(diasRaw) : null;
@@ -260,6 +341,48 @@ export class AiRepository {
       dias: Number.isFinite(dias) && (dias as number) > 0 ? dias : 3,
       ...(payloadSource ? { source: payloadSource } : {}),
     };
+  }
+
+  private isStructuredTravelRequestPrompt(source: string): boolean {
+    return /crie\s+um\s+roteiro\s+com\s+os\s+dados/i.test(source) || /data\s+da\s+viagem\s*[:=]/i.test(source);
+  }
+
+  private getStructuredTravelMissingFields(source: string): string[] {
+    const destinationRaw = this.extractLineValue(source, /destino\s*[:=]?\s*([^;\n]+)/i);
+    const destination = this.normalizeDestinationCandidate(destinationRaw);
+    const destinationParts = this.splitDestinationParts(destination);
+    const dateRangeMatch = source.match(
+      /data\s+da\s+viagem\s*[:=]?\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|\d{1,2}\/\d{1,2}\/\d{2,4})\s*(?:a|ate|-)\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/i,
+    );
+    const startDate = this.normalizeDateToIso(String(dateRangeMatch?.[1] || '').trim());
+    const endDate = this.normalizeDateToIso(String(dateRangeMatch?.[2] || '').trim());
+    const travelers = String(this.extractLineValue(source, /viajantes?\s*[:=]?\s*([^;\n]+)/i) || '').trim();
+    const budget = String(this.extractLineValue(source, /faixa\s+de\s+or(?:c|ç)amento\s*[:=]?\s*([^;\n]+)/i) || '').trim();
+    const profile = String(this.extractLineValue(source, /perfil\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i) || '').trim();
+    const focus = String(this.extractLineValue(source, /foco\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i) || '').trim();
+
+    const missing: string[] = [];
+
+    if (!destinationParts.country || !destinationParts.state || !destinationParts.city) {
+      missing.push('destino (pais, estado e cidade)');
+    }
+    if (!startDate || !endDate) {
+      missing.push('data da viagem (inicio e fim)');
+    }
+    if (!travelers) {
+      missing.push('viajantes');
+    }
+    if (!budget) {
+      missing.push('faixa de orcamento');
+    }
+    if (!profile) {
+      missing.push('perfil da viagem');
+    }
+    if (!focus) {
+      missing.push('foco da viagem');
+    }
+
+    return missing;
   }
 
   private normalizePayloadSource(source?: string): string {
@@ -301,6 +424,191 @@ export class AiRepository {
       .filter(Boolean);
 
     return candidates[0] || '';
+  }
+
+  private extractStructuredTravelRequest(source: string): {
+    country: string;
+    state: string;
+    city: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    travelers: string;
+    budget: string;
+    profile: string;
+    focus: string;
+    days: number | null;
+  } | null {
+    const destinationRaw = this.extractLineValue(source, /destino\s*[:=]?\s*([^;\n]+)/i);
+    const dateRangeMatch = source.match(
+      /data\s+da\s+viagem\s*[:=]?\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|\d{1,2}\/\d{1,2}\/\d{2,4})\s*(?:a|ate|-)\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/i,
+    );
+    const startDateRaw = String(dateRangeMatch?.[1] || '').trim();
+    const endDateRaw = String(dateRangeMatch?.[2] || '').trim();
+    const travelersRaw = this.extractLineValue(source, /viajantes?\s*[:=]?\s*([^;\n]+)/i);
+    const budgetRaw = this.extractLineValue(source, /faixa\s+de\s+or(?:c|ç)amento\s*[:=]?\s*([^;\n]+)/i);
+    const profileRaw = this.extractLineValue(source, /perfil\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i);
+    const focusRaw = this.extractLineValue(source, /foco\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i);
+
+    const destination = this.normalizeDestinationCandidate(destinationRaw);
+    const destinationParts = this.splitDestinationParts(destination);
+    const travelers = String(travelersRaw || '').trim();
+    const profile = String(profileRaw || '').trim();
+    const focus = String(focusRaw || '').trim();
+    const budget = this.detectBudget(budgetRaw || source);
+    const days = this.computeTripDays(startDateRaw, endDateRaw);
+    const startDate = this.normalizeDateToIso(startDateRaw);
+    const endDate = this.normalizeDateToIso(endDateRaw);
+
+    const hasStructuredMarker = /crie\s+um\s+roteiro\s+com\s+os\s+dados/i.test(source) || /data\s+da\s+viagem\s*[:=]/i.test(source);
+    const hasUsefulData = !!(destination || travelers || budgetRaw || profile || focus || days);
+
+    if (!hasStructuredMarker || !hasUsefulData) {
+      return null;
+    }
+
+    return {
+      country: destinationParts.country,
+      state: destinationParts.state,
+      city: destinationParts.city,
+      destination,
+      startDate,
+      endDate,
+      travelers,
+      budget,
+      profile,
+      focus,
+      days,
+    };
+  }
+
+  private splitDestinationParts(destination: string): {
+    country: string;
+    state: string;
+    city: string;
+  } {
+    const cleaned = String(destination || '').trim();
+    if (!cleaned) {
+      return { country: '', state: '', city: '' };
+    }
+
+    const slashParts = cleaned
+      .split('/')
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    if (slashParts.length >= 3) {
+      return {
+        country: slashParts[0],
+        state: slashParts[1],
+        city: slashParts[2],
+      };
+    }
+
+    if (slashParts.length === 2) {
+      return {
+        country: slashParts[0],
+        state: slashParts[1],
+        city: slashParts[1],
+      };
+    }
+
+    return {
+      country: '',
+      state: '',
+      city: cleaned,
+    };
+  }
+
+  private extractUserMessageFromPrompt(prompt: string): string {
+    const match = String(prompt || '').match(/MENSAGEM_DO_USUARIO:\s*([\s\S]*)$/i);
+    return String(match?.[1] || '').trim();
+  }
+
+  private computeTripDays(startRaw: string, endRaw: string): number | null {
+    const start = this.parseTravelDate(startRaw);
+    const end = this.parseTravelDate(endRaw);
+
+    if (!start || !end || end < start) {
+      return null;
+    }
+
+    const diffMs = end.getTime() - start.getTime();
+    const oneDayMs = 24 * 60 * 60 * 1000;
+    const diffDays = Math.floor(diffMs / oneDayMs) + 1;
+
+    return Number.isFinite(diffDays) && diffDays > 0 ? diffDays : null;
+  }
+
+  private parseTravelDate(value: string): Date | null {
+    const raw = String(value || '').trim();
+    if (!raw) return null;
+
+    const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (isoMatch) {
+      const year = Number(isoMatch[1]);
+      const month = Number(isoMatch[2]) - 1;
+      const day = Number(isoMatch[3]);
+      const date = new Date(Date.UTC(year, month, day));
+      if (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month &&
+        date.getUTCDate() === day
+      ) {
+        return date;
+      }
+      return null;
+    }
+
+    const brMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+    if (!brMatch) return null;
+
+    const day = Number(brMatch[1]);
+    const month = Number(brMatch[2]) - 1;
+    const year = Number(brMatch[3].length === 2 ? `20${brMatch[3]}` : brMatch[3]);
+    const date = new Date(Date.UTC(year, month, day));
+
+    if (
+      date.getUTCFullYear() === year &&
+      date.getUTCMonth() === month &&
+      date.getUTCDate() === day
+    ) {
+      return date;
+    }
+
+    return null;
+  }
+
+  private normalizeDateToIso(value: string): string {
+    const date = this.parseTravelDate(value);
+    if (!date) {
+      return '';
+    }
+
+    const year = date.getUTCFullYear();
+    const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(date.getUTCDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
+  }
+
+  private resolveWonderfulBaseUrl(webhookUrl: string): string {
+    const configured = (process.env.WONDERFUL_BASE_URL || '').trim().replace(/\/+$/g, '');
+    if (configured) {
+      return configured;
+    }
+
+    const rawWebhook = String(webhookUrl || '').trim();
+    if (!rawWebhook) {
+      return '';
+    }
+
+    try {
+      const parsed = new URL(rawWebhook);
+      return parsed.origin.replace(/\/+$/g, '');
+    } catch {
+      return '';
+    }
   }
 
   private normalizeDestinationCandidate(value: string): string {
@@ -544,6 +852,42 @@ export class AiRepository {
       return { json: JSON.parse(raw) as T, text: raw };
     } catch {
       return { json: null, text: raw };
+    }
+  }
+
+  private sanitizePayloadForLog(input: unknown): unknown {
+    if (!input || typeof input !== 'object') {
+      return input;
+    }
+
+    try {
+      const clone = JSON.parse(JSON.stringify(input)) as Record<string, unknown>;
+      const sensitiveKeys = ['x-api-key', 'apiKey', 'authorization', 'token', 'secret'];
+
+      const walk = (value: unknown): unknown => {
+        if (!value || typeof value !== 'object') {
+          return value;
+        }
+
+        if (Array.isArray(value)) {
+          return value.map((item) => walk(item));
+        }
+
+        const obj = value as Record<string, unknown>;
+        for (const key of Object.keys(obj)) {
+          const lowerKey = key.toLowerCase();
+          if (sensitiveKeys.some((sensitive) => lowerKey.includes(sensitive))) {
+            obj[key] = '[redacted]';
+            continue;
+          }
+          obj[key] = walk(obj[key]);
+        }
+        return obj;
+      };
+
+      return walk(clone);
+    } catch {
+      return '[unserializable]';
     }
   }
 

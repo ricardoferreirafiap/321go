@@ -8,7 +8,8 @@
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
-    "lint": "eslint . --ext .ts"
+    "lint": "eslint . --ext .ts",
+    "test:roteiro-parser": "npm run build && node --test dist/ai/roteiro-completo.parser.spec.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
