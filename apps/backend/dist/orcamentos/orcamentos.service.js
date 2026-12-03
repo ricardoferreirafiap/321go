@@ -203,6 +203,21 @@ let OrcamentosService = class OrcamentosService {
             throw error;
         }
     }
+    async updatePassageiros(id, dto) {
+        const exists = await this.orcamentosRepository.findOne(id);
+        if (!exists) {
+            throw new common_1.NotFoundException('Orçamento não encontrado');
+        }
+        const passageiros = Array.from(new Set((dto.passageiros || [])
+            .map((item) => String(item || '').trim())
+            .filter(Boolean)));
+        const updated = await this.orcamentosRepository.updatePassageiros(id, passageiros);
+        return {
+            id: Number(updated.id),
+            passageiros,
+            atualizadoEm: updated.atualizadoEm,
+        };
+    }
     async remove(id) {
         const removed = await this.orcamentosRepository.remove(id);
         if (!removed) {

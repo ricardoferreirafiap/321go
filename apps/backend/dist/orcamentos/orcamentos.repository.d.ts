@@ -5,12 +5,15 @@ import { UpdateOrcamentoDto } from './dto/update-orcamento.dto';
 export declare class OrcamentosRepository {
     private readonly prisma;
     constructor(prisma: PrismaService);
+    private readonly passageirosSelect;
     private readonly baseReadSelect;
     private toJsonCreateValue;
     private toJsonUpdateValue;
     findAll(): Prisma.PrismaPromise<{
         cliente: string;
         id: bigint;
+        formaPagamento: string;
+        parcelas: number;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -33,12 +36,16 @@ export declare class OrcamentosRepository {
         experiencias: Prisma.JsonValue;
         seguro: Prisma.JsonValue;
         publicToken: string;
+        perfilViagem: Prisma.JsonValue;
+        passageiros: Prisma.JsonValue;
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }[]>;
     findOne(id: number): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
         id: bigint;
+        formaPagamento: string;
+        parcelas: number;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -61,12 +68,16 @@ export declare class OrcamentosRepository {
         experiencias: Prisma.JsonValue;
         seguro: Prisma.JsonValue;
         publicToken: string;
+        perfilViagem: Prisma.JsonValue;
+        passageiros: Prisma.JsonValue;
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     findByNumero(numero: string): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
         id: bigint;
+        formaPagamento: string;
+        parcelas: number;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -89,12 +100,16 @@ export declare class OrcamentosRepository {
         experiencias: Prisma.JsonValue;
         seguro: Prisma.JsonValue;
         publicToken: string;
+        perfilViagem: Prisma.JsonValue;
+        passageiros: Prisma.JsonValue;
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     findByPublicToken(publicToken: string): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
         id: bigint;
+        formaPagamento: string;
+        parcelas: number;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -117,6 +132,8 @@ export declare class OrcamentosRepository {
         experiencias: Prisma.JsonValue;
         seguro: Prisma.JsonValue;
         publicToken: string;
+        perfilViagem: Prisma.JsonValue;
+        passageiros: Prisma.JsonValue;
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
@@ -184,9 +201,16 @@ export declare class OrcamentosRepository {
         promptRoteiroIa: string | null;
         promptPerfilIa: string | null;
     }, never, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
+    updatePassageiros(id: number, passageiros: string[]): Prisma.Prisma__OrcamentoClient<{
+        id: bigint;
+        atualizadoEm: Date;
+        passageiros: Prisma.JsonValue;
+    }, never, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     remove(id: number): Promise<{
         cliente: string;
         id: bigint;
+        formaPagamento: string;
+        parcelas: number;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -209,6 +233,8 @@ export declare class OrcamentosRepository {
         experiencias: Prisma.JsonValue;
         seguro: Prisma.JsonValue;
         publicToken: string;
+        perfilViagem: Prisma.JsonValue;
+        passageiros: Prisma.JsonValue;
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }>;

@@ -8,6 +8,12 @@ import { UpdateOrcamentoDto } from './dto/update-orcamento.dto';
 export class OrcamentosRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private readonly passageirosSelect = {
+    id: true,
+    passageiros: true,
+    atualizadoEm: true,
+  } as const;
+
   private readonly baseReadSelect = {
     id: true,
     numero: true,
@@ -32,6 +38,10 @@ export class OrcamentosRepository {
     experiencias: true,
     seguro: true,
     promptPerfilIa: true,
+    perfilViagem: true,
+    passageiros: true,
+    formaPagamento: true,
+    parcelas: true,
     publicToken: true,
     criadoEm: true,
     atualizadoEm: true,
@@ -142,6 +152,16 @@ export class OrcamentosRepository {
         parcelas: dto.parcelas ?? undefined,
         publicToken: dto.publicToken ?? undefined,
       },
+    });
+  }
+
+  updatePassageiros(id: number, passageiros: string[]) {
+    return this.prisma.orcamento.update({
+      where: { id: BigInt(id) },
+      data: {
+        passageiros: passageiros as Prisma.InputJsonValue,
+      },
+      select: this.passageirosSelect,
     });
   }
 

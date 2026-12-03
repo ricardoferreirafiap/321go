@@ -17,6 +17,11 @@ let OrcamentosRepository = class OrcamentosRepository {
     constructor(prisma) {
         this.prisma = prisma;
     }
+    passageirosSelect = {
+        id: true,
+        passageiros: true,
+        atualizadoEm: true,
+    };
     baseReadSelect = {
         id: true,
         numero: true,
@@ -41,6 +46,10 @@ let OrcamentosRepository = class OrcamentosRepository {
         experiencias: true,
         seguro: true,
         promptPerfilIa: true,
+        perfilViagem: true,
+        passageiros: true,
+        formaPagamento: true,
+        parcelas: true,
         publicToken: true,
         criadoEm: true,
         atualizadoEm: true,
@@ -143,6 +152,15 @@ let OrcamentosRepository = class OrcamentosRepository {
                 parcelas: dto.parcelas ?? undefined,
                 publicToken: dto.publicToken ?? undefined,
             },
+        });
+    }
+    updatePassageiros(id, passageiros) {
+        return this.prisma.orcamento.update({
+            where: { id: BigInt(id) },
+            data: {
+                passageiros: passageiros,
+            },
+            select: this.passageirosSelect,
         });
     }
     async remove(id) {

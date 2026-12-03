@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { OrcamentosService } from './orcamentos.service';
 import { CreateOrcamentoDto } from './dto/create-orcamento.dto';
+import { UpdatePassageirosOrcamentoDto } from './dto/update-passageiros-orcamento.dto';
 import { UpdateOrcamentoDto } from './dto/update-orcamento.dto';
 
 @Controller('orcamentos')
@@ -44,6 +45,14 @@ export class OrcamentosController {
   @Put(':id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateOrcamentoDto) {
     return this.orcamentosService.update(id, dto);
+  }
+
+  @Put(':id/passageiros')
+  updatePassageiros(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdatePassageirosOrcamentoDto,
+  ) {
+    return this.orcamentosService.updatePassageiros(id, dto);
   }
 
   @Delete(':id')

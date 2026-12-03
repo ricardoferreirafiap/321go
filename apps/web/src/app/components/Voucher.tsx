@@ -20,6 +20,7 @@ import { listarClientes, type Cliente } from "../data/clientesApi";
 import { listarFuncionarios, type Funcionario } from "../data/funcionariosApi";
 import { listarFornecedores, type Fornecedor } from "../data/fornecedoresApi";
 import {
+  atualizarPassageirosOrcamento,
   atualizarOrcamento,
   buscarOrcamentoPorId,
   criarOrcamento,
@@ -1116,27 +1117,55 @@ export default function Roteiros() {
     setTela("form");
   }
 
+  async function persistirPassageiros(passageirosAtualizados: string[]) {
+    if (!editando?.id) {
+      return;
+    }
+
+    try {
+      const atualizado = await atualizarPassageirosOrcamento(editando.id, passageirosAtualizados);
+      setEditando((prev) => (prev ? { ...prev, passageiros: atualizado.passageiros } : prev));
+      setLista((prev) => prev.map((item) => (
+        item.id === editando.id ? { ...item, passageiros: atualizado.passageiros } : item
+      )));
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Erro ao salvar passageiros.");
+    }
+  }
+
   function adicionarPassageiro(nomePassageiro: string) {
     const nome = nomePassageiro.trim();
     if (!nome) {
       return;
     }
 
+    let passageirosAtualizados: string[] | null = null;
     setForm((prev) => {
       const atuais = Array.isArray(prev.passageiros) ? prev.passageiros : [];
       if (atuais.includes(nome)) {
         return prev;
       }
 
-      return { ...prev, passageiros: [...atuais, nome] };
+      passageirosAtualizados = [...atuais, nome];
+      return { ...prev, passageiros: passageirosAtualizados };
     });
+
+    if (passageirosAtualizados) {
+      void persistirPassageiros(passageirosAtualizados);
+    }
   }
 
   function removerPassageiro(nomePassageiro: string) {
+    let passageirosAtualizados: string[] = [];
     setForm((prev) => ({
       ...prev,
-      passageiros: (prev.passageiros || []).filter((nome) => nome !== nomePassageiro),
+      passageiros: (() => {
+        passageirosAtualizados = (prev.passageiros || []).filter((nome) => nome !== nomePassageiro);
+        return passageirosAtualizados;
+      })(),
     }));
+
+    void persistirPassageiros(passageirosAtualizados);
   }
 
   function toggleOpcaoPerfilViagem(chave: string) {

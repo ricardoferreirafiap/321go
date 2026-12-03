@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { Prisma } from '@prisma/client';
 import { OrcamentosRepository } from './orcamentos.repository';
 import { CreateOrcamentoDto } from './dto/create-orcamento.dto';
+import { UpdatePassageirosOrcamentoDto } from './dto/update-passageiros-orcamento.dto';
 import { UpdateOrcamentoDto } from './dto/update-orcamento.dto';
 
 type OrcamentoResponseDto = {
@@ -248,6 +249,28 @@ export class OrcamentosService {
       }
       throw error;
     }
+  }
+
+  async updatePassageiros(id: number, dto: UpdatePassageirosOrcamentoDto) {
+    const exists = await this.orcamentosRepository.findOne(id);
+    if (!exists) {
+      throw new NotFoundException('Orçamento não encontrado');
+    }
+
+    const passageiros = Array.from(
+      new Set(
+        (dto.passageiros || [])
+          .map((item) => String(item || '').trim())
+          .filter(Boolean),
+      ),
+    );
+
+    const updated = await this.orcamentosRepository.updatePassageiros(id, passageiros);
+    return {
+      id: Number(updated.id),
+      passageiros,
+      atualizadoEm: updated.atualizadoEm,
+    };
   }
 
   async remove(id: number) {

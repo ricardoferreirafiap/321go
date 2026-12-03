@@ -1,5 +1,6 @@
 import { OrcamentosRepository } from './orcamentos.repository';
 import { CreateOrcamentoDto } from './dto/create-orcamento.dto';
+import { UpdatePassageirosOrcamentoDto } from './dto/update-passageiros-orcamento.dto';
 import { UpdateOrcamentoDto } from './dto/update-orcamento.dto';
 type OrcamentoResponseDto = {
     id: number;
@@ -44,6 +45,11 @@ export declare class OrcamentosService {
     findByPublicToken(publicToken: string): Promise<OrcamentoResponseDto>;
     create(dto: CreateOrcamentoDto): Promise<OrcamentoResponseDto>;
     update(id: number, dto: UpdateOrcamentoDto): Promise<OrcamentoResponseDto>;
+    updatePassageiros(id: number, dto: UpdatePassageirosOrcamentoDto): Promise<{
+        id: number;
+        passageiros: string[];
+        atualizadoEm: Date;
+    }>;
     remove(id: number): Promise<{
         deleted: boolean;
         id: number;

@@ -1,5 +1,6 @@
 import { OrcamentosService } from './orcamentos.service';
 import { CreateOrcamentoDto } from './dto/create-orcamento.dto';
+import { UpdatePassageirosOrcamentoDto } from './dto/update-passageiros-orcamento.dto';
 import { UpdateOrcamentoDto } from './dto/update-orcamento.dto';
 export declare class OrcamentosController {
     private readonly orcamentosService;
@@ -183,6 +184,11 @@ export declare class OrcamentosController {
         experiencias: unknown[];
         seguro: unknown[];
         observacoes: string;
+    }>;
+    updatePassageiros(id: number, dto: UpdatePassageirosOrcamentoDto): Promise<{
+        id: number;
+        passageiros: string[];
+        atualizadoEm: Date;
     }>;
     remove(id: number): Promise<{
         deleted: boolean;

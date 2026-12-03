@@ -16,6 +16,7 @@ exports.OrcamentosController = void 0;
 const common_1 = require("@nestjs/common");
 const orcamentos_service_1 = require("./orcamentos.service");
 const create_orcamento_dto_1 = require("./dto/create-orcamento.dto");
+const update_passageiros_orcamento_dto_1 = require("./dto/update-passageiros-orcamento.dto");
 const update_orcamento_dto_1 = require("./dto/update-orcamento.dto");
 let OrcamentosController = class OrcamentosController {
     orcamentosService;
@@ -39,6 +40,9 @@ let OrcamentosController = class OrcamentosController {
     }
     update(id, dto) {
         return this.orcamentosService.update(id, dto);
+    }
+    updatePassageiros(id, dto) {
+        return this.orcamentosService.updatePassageiros(id, dto);
     }
     remove(id) {
         return this.orcamentosService.remove(id);
@@ -87,6 +91,14 @@ __decorate([
     __metadata("design:paramtypes", [Number, update_orcamento_dto_1.UpdateOrcamentoDto]),
     __metadata("design:returntype", void 0)
 ], OrcamentosController.prototype, "update", null);
+__decorate([
+    (0, common_1.Put)(':id/passageiros'),
+    __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Number, update_passageiros_orcamento_dto_1.UpdatePassageirosOrcamentoDto]),
+    __metadata("design:returntype", void 0)
+], OrcamentosController.prototype, "updatePassageiros", null);
 __decorate([
     (0, common_1.Delete)(':id'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),

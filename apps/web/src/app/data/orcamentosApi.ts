@@ -57,6 +57,12 @@ export interface Orcamento {
 
 export type OrcamentoPayload = Omit<Orcamento, 'id'>;
 
+export interface AtualizacaoPassageirosResponse {
+  id: number;
+  passageiros: string[];
+  atualizadoEm?: string;
+}
+
 const API_BASE_URL = API_CONFIG.apiBase;
 const LIST_CACHE_TTL_MS = 60 * 1000;
 
@@ -71,7 +77,9 @@ function invalidateListCache() {
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response;
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 20_000);
+  const method = String(options?.method || 'GET').toUpperCase();
+  const timeoutMs = method === 'POST' || method === 'PUT' ? 60_000 : 20_000;
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -82,7 +90,10 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
       ...options,
       signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error('A requisição demorou além do esperado e foi cancelada. Tente novamente.');
+    }
     throw new Error('Não foi possível conectar ao backend. Verifique se o servidor está rodando e se a URL da API está correta.');
   } finally {
     window.clearTimeout(timeout);
@@ -209,4 +220,11 @@ export async function limparCacheOrcamentoPublico(numero: string) {
   } catch {
     // noop
   }
+}
+
+export function atualizarPassageirosOrcamento(id: number, passageiros: string[]) {
+  return request<AtualizacaoPassageirosResponse>(`/orcamentos/${id}/passageiros`, {
+    method: 'PUT',
+    body: JSON.stringify({ passageiros }),
+  });
 }
