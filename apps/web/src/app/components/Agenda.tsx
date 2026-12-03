@@ -501,6 +501,36 @@ export default function Agenda() {
     })
     .sort((a, b) => (a.data + a.hora + a.titulo).localeCompare(b.data + b.hora + b.titulo));
 
+  const inicioAnoStr = `${anoAtual}-01-01`;
+  const fimAnoStr = `${anoAtual}-12-31`;
+
+  const eventosDoAno = eventos.filter((e) => e.data >= inicioAnoStr && e.data <= fimAnoStr);
+
+  const eventosViagemDoAno = intervalosViagem
+    .flatMap((intervalo, index) => {
+      const checkout = intervalo.checkout ?? intervalo.checkin;
+      const inicioIntersecao = intervalo.checkin > inicioAnoStr ? intervalo.checkin : inicioAnoStr;
+      const fimIntersecao = checkout < fimAnoStr ? checkout : fimAnoStr;
+
+      if (inicioIntersecao > fimIntersecao) {
+        return [];
+      }
+
+      return diasEntre(inicioIntersecao, fimIntersecao).map((data, diaIndex) => ({
+        id: -((index + 1) * 10000 + diaIndex),
+        titulo: `Viagem - ${intervalo.cliente || "Cliente sem nome"}`,
+        descricao: "Viagem cadastrada a partir dos orçamentos.",
+        data,
+        hora: "00:00",
+        tipo: "Viagem",
+        cliente: intervalo.cliente,
+        agente: "",
+      } satisfies Evento));
+    })
+    .sort((a, b) => (a.data + a.hora + a.titulo).localeCompare(b.data + b.hora + b.titulo));
+
+  const eventosAnoExibicao = eventosDoAno.length > 0 ? eventosDoAno : eventosViagemDoAno;
+
   const eventosDiaExibicao = eventosSelecionados.length > 0 ? eventosSelecionados : eventosViagemDoDia;
   const eventosPeriodoExibicao = eventosDoPeriodo.length > 0 ? eventosDoPeriodo : eventosViagemDoPeriodo;
 
@@ -744,7 +774,7 @@ export default function Agenda() {
             {filtroPeriodo === "ano" && (
               <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                 {Array.from({ length: 12 }).map((_, indiceMes) => {
-                  const totalMes = eventos.filter(e => e.data.startsWith(`${anoAtual}-${pad(indiceMes + 1)}-`)).length;
+                  const totalMes = eventosAnoExibicao.filter(e => e.data.startsWith(`${anoAtual}-${pad(indiceMes + 1)}-`)).length;
                   const isMesAtual = indiceMes === mesAtual;
                   return (
                     <button
