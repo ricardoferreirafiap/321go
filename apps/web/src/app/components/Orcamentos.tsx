@@ -1124,9 +1124,12 @@ export default function Orcamentos() {
     setSalvando(true);
     setErro(null);
 
+    // O backend rejeita campos extras no body (ex.: id) por causa do ValidationPipe global.
+    const { id: _ignoredId, ...formSemId } = form as Orcamento & { id?: number };
+
     // Montar dados do orçamento com seções
     const orcComSecoes = {
-      ...form,
+      ...formSemId,
       dataCriacao: new Date().toISOString().split("T")[0],
       destino: obterDestinoPrincipalOrcamento(undefined, true),
       pacotes: pacotes.length > 0 ? pacotes : undefined,
