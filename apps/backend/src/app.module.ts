@@ -13,6 +13,7 @@ import { TarefasModule } from './tarefas/tarefas.module';
 import { OrcamentosModule } from './orcamentos/orcamentos.module';
 import { CountsModule } from './counts/counts.module';
 import { AiModule } from './ai/ai.module';
+import { EventosModule } from './eventos/eventos.module';
 import { RequestLoggingMiddleware } from './common/middleware/request-logging.middleware';
 
 const envFilePath = [
@@ -40,6 +41,7 @@ const envFilePath = [
     OrcamentosModule,
     CountsModule,
     AiModule,
+    EventosModule,
   ],
 })
 export class AppModule implements NestModule {

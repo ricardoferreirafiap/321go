@@ -197,3 +197,23 @@ model Tarefa {
   @@map("tarefas")
   @@schema("public")
 }
+
+model Evento {
+  id           BigInt   @id @default(autoincrement())
+  titulo       String   @db.VarChar(200)
+  descricao    String?
+  dataEvento   DateTime @map("data_evento") @db.Date
+  hora         String?  @db.VarChar(10)
+  tipo         String   @default("Reunião") @db.VarChar(20)
+  cliente      String?  @db.VarChar(150)
+  agente       String?  @db.VarChar(150)
+  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(6)
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(6)
+
+  @@index([dataEvento], map: "idx_eventos_data_evento")
+  @@index([tipo], map: "idx_eventos_tipo")
+  @@index([cliente], map: "idx_eventos_cliente")
+  @@index([agente], map: "idx_eventos_agente")
+  @@map("eventos")
+  @@schema("public")
+}
