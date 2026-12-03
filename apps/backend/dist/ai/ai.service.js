@@ -284,7 +284,7 @@ let AiService = class AiService {
             .toLowerCase();
         const hasDestination = this.hasLikelyDestination(text, normalized);
         const dateToken = '(?:\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?|\\d{4}-\\d{1,2}-\\d{1,2})';
-        const dateRangePattern = new RegExp(`(?:\\bde\\s+)?${dateToken}(?:\\s+)(?:a|ate)(?:\\s+)${dateToken}\\b|(?:\\bde\\s+)?${dateToken}\\s+-\\s+${dateToken}\\b`, 'i');
+        const dateRangePattern = new RegExp(`(?:\\bde\\s+)?${dateToken}\\s+(?:a|ate)\\s+${dateToken}\\b|(?:\\bde\\s+)?${dateToken}\\s+-\\s+${dateToken}\\b`, 'i');
         const hasPeriod = /\b(hoje|amanha|fim de semana|esta semana|semana que vem|mes que vem|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/i.test(normalized) ||
             /\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/.test(text) ||
             /\b\d{4}-\d{1,2}-\d{1,2}\b/.test(text) ||

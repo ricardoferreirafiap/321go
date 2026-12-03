@@ -18,19 +18,19 @@ import {
   type TarefaPayload,
 } from "../data/tarefasApi";
 
-const vazio: TarefaPayload = { titulo: "", descricao: "", responsavel: "", prioridade: "Média", status: "Pendente", prazo: "", categoria: "" };
+const vazio: TarefaPayload = { titulo: "", descricao: "", responsavel: "", prioridade: "M\u00e9dia", status: "Pendente", prazo: "", categoria: "" };
 
 const statusConfig: Record<StatusTarefa, { cor: string; bg: string }> = {
   "Pendente":      { cor: "text-yellow-700", bg: "bg-yellow-100" },
   "Em andamento":  { cor: "text-blue-700",   bg: "bg-blue-100" },
-  "Concluída":     { cor: "text-green-700",  bg: "bg-green-100" },
+  "Conclu\u00edda":     { cor: "text-green-700",  bg: "bg-green-100" },
   "Cancelada":     { cor: "text-red-600",    bg: "bg-red-100" },
 };
 
 const prioridadeConfig: Record<PrioridadeTarefa, { cor: string; dot: string }> = {
-  Alta:  { cor: "text-red-600",    dot: "bg-red-500" },
-  Média: { cor: "text-yellow-600", dot: "bg-yellow-400" },
-  Baixa: { cor: "text-green-600",  dot: "bg-green-500" },
+  "Alta":  { cor: "text-red-600",    dot: "bg-red-500" },
+  "M\u00e9dia": { cor: "text-yellow-600", dot: "bg-yellow-400" },
+  "Baixa": { cor: "text-green-600",  dot: "bg-green-500" },
 };
 
 function formatarData(d: string) {
@@ -44,8 +44,8 @@ function prazoVencido(d: string) {
   return new Date(d) < new Date() ;
 }
 
-const allStatus: StatusTarefa[] = ["Pendente", "Em andamento", "Concluída", "Cancelada"];
-const allPrioridades: PrioridadeTarefa[] = ["Alta", "Média", "Baixa"];
+const allStatus: StatusTarefa[] = ["Pendente", "Em andamento", "Conclu\u00edda", "Cancelada"];
+const allPrioridades: PrioridadeTarefa[] = ["Alta", "M\u00e9dia", "Baixa"];
 
 export default function CadastroTarefas() {
   const [searchParams, setSearchParams] = useSearchParams();

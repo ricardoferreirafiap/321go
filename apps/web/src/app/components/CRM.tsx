@@ -25,7 +25,7 @@ interface LeadCardData {
   status: StatusLead;
   atendente: string;
   criadoEm: string;
-  statusVisual: "Atendido" | "Agendado" | "Qualificado" | "Pago Concluído" | "Novo" | "Negociando";
+  statusVisual: "Atendido" | "Agendado" | "Qualificado" | "Pago Conclu\u00eddo" | "Novo" | "Negociando";
   viagens: number;
 }
 
@@ -78,7 +78,7 @@ const initialColumns: Columns = {
 function mapStatusVisual(status: StatusLead): LeadCardData["statusVisual"] {
   if (status === "Em Contato") return "Negociando";
   if (status === "Qualificado") return "Qualificado";
-  if (status === "Vendido") return "Pago Concluído";
+  if (status === "Vendido") return "Pago Conclu\u00eddo";
   if (status === "Perdido") return "Atendido";
   return "Novo";
 }
@@ -115,7 +115,7 @@ const statusColors: Record<LeadCardData['statusVisual'], string> = {
   'Qualificado': 'bg-purple-100 text-purple-800',
   'Agendado': 'bg-yellow-100 text-yellow-800',
   'Negociando': 'bg-orange-100 text-orange-800',
-  'Pago Concluído': 'bg-green-100 text-green-800',
+  'Pago Conclu\u00eddo': 'bg-green-100 text-green-800',
   'Atendido': 'bg-gray-100 text-gray-800',
 };
 

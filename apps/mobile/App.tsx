@@ -1,13 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaView, StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { OrcamentosScreen } from './src/features/financeiro/orcamentos/OrcamentosScreen';
 
 export default function App() {
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <OrcamentosScreen />
       <StatusBar style="auto" />
-    </SafeAreaView>
+    </View>
   );
 }
 

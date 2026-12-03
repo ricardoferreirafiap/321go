@@ -261,7 +261,7 @@ let AiRepository = class AiRepository {
         const startDate = this.normalizeDateToIso(String(dateRangeMatch?.[1] || '').trim());
         const endDate = this.normalizeDateToIso(String(dateRangeMatch?.[2] || '').trim());
         const travelers = String(this.extractLineValue(source, /viajantes?\s*[:=]?\s*([^;\n]+)/i) || '').trim();
-        const budget = String(this.extractLineValue(source, /faixa\s+de\s+or(?:c|ç)amento\s*[:=]?\s*([^;\n]+)/i) || '').trim();
+        const budget = String(this.extractLineValue(source, /faixa\s+de\s+or[cç]amento\s*[:=]?\s*([^;\n]+)/i) || '').trim();
         const profile = String(this.extractLineValue(source, /perfil\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i) || '').trim();
         const focus = String(this.extractLineValue(source, /foco\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i) || '').trim();
         const missing = [];
@@ -318,7 +318,7 @@ let AiRepository = class AiRepository {
         const startDateRaw = String(dateRangeMatch?.[1] || '').trim();
         const endDateRaw = String(dateRangeMatch?.[2] || '').trim();
         const travelersRaw = this.extractLineValue(source, /viajantes?\s*[:=]?\s*([^;\n]+)/i);
-        const budgetRaw = this.extractLineValue(source, /faixa\s+de\s+or(?:c|ç)amento\s*[:=]?\s*([^;\n]+)/i);
+        const budgetRaw = this.extractLineValue(source, /faixa\s+de\s+or[cç]amento\s*[:=]?\s*([^;\n]+)/i);
         const profileRaw = this.extractLineValue(source, /perfil\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i);
         const focusRaw = this.extractLineValue(source, /foco\s+da\s+viagem\s*[:=]?\s*([^;\n]+)/i);
         const destination = this.normalizeDestinationCandidate(destinationRaw);

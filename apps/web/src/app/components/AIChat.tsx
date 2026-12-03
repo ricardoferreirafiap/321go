@@ -419,10 +419,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
   const [consultaChoicesTitle, setConsultaChoicesTitle] = useState("");
   const [selectedCadastroAction, setSelectedCadastroAction] = useState<SelectedCadastroAction | null>(null);
   const [selectedRoteiro, setSelectedRoteiro] = useState<SelectedRoteiro | null>(null);
-  const [isRoteiroConsultaFlow, setIsRoteiroConsultaFlow] = useState(false);
   const [statusPickerMode, setStatusPickerMode] = useState<"menu" | "comercial" | "viagem" | null>(null);
   const [selectedConversationTopic, setSelectedConversationTopic] = useState<ConversationTopic | null>(null);
-  const [destinationOptions, setDestinationOptions] = useState<DestinationOption[]>(destinationBaseOptions);
   const [isLoadingDestinations, setIsLoadingDestinations] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState("");
   const [selectedState, setSelectedState] = useState("");
@@ -532,7 +530,6 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     .slice()
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
   const selectedDestinationParts = [selectedCountry, selectedState, selectedCity].filter((value) => value.trim().length > 0);
-  const hasSelectedDestination = selectedDestinationParts.length > 0;
   const hasFullDestinationSelection = !!selectedCountry && !!selectedState && !!selectedCity;
   const isTripDateRangeInvalid = !!tripStartDate && !!tripEndDate && tripEndDate < tripStartDate;
   const selectedTravelFocus = selectedTravelFocusPreset === "Digitar manualmente" ? customTravelFocus.trim() : selectedTravelFocusPreset;
@@ -719,7 +716,6 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setConsultaChoicesTitle("");
     setSelectedCadastroAction(null);
     setSelectedRoteiro(null);
-    setIsRoteiroConsultaFlow(false);
     setStatusPickerMode(null);
     setSelectedConversationTopic(null);
     setSelectedCountry("");
@@ -825,9 +821,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
         }
       });
 
-      setDestinationOptions(Array.from(uniqueMap.values()));
+      Array.from(uniqueMap.values());
     } catch {
-      setDestinationOptions(destinationBaseOptions);
       setTravelStatesFromSystem(topDestinationStates.map((item) => item.state).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30));
       setTravelCitiesFromSystem(topDestinationCities.map((item) => item.city).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30));
       setTravelStatesByCountry({});
@@ -901,7 +896,6 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
     return { message: header, choices };
   };
-  const contextualSelectedCount = contextualFieldKeys.filter((fieldKey) => !!quickContext[fieldKey]).length;
   const periodStartDateParsed = parseBrDate(periodStartDate);
   const periodEndDateParsed = parseBrDate(periodEndDate);
   const isPeriodFormatInvalid =
@@ -997,13 +991,11 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     }
 
     if (option === "IniciarConversa") {
-      setIsRoteiroConsultaFlow(false);
       setSelectedConversationTopic(null);
       setStartMenuStep("conversation_topic");
       return;
     }
 
-    setIsRoteiroConsultaFlow(false);
     setStartMenuStep("hidden");
   };
 
@@ -1063,12 +1055,10 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       appendAiMessage(response.message);
       setConsultaChoices(response.choices);
       setConsultaChoicesTitle(option);
-      setIsRoteiroConsultaFlow(option === "Roteiros" || option === "Vendas" || option === "Cadastros");
     } catch (error) {
       appendAiMessage(error instanceof Error ? error.message : "Não foi possível carregar os dados da consulta.");
       setConsultaChoices([]);
       setConsultaChoicesTitle("");
-      setIsRoteiroConsultaFlow(false);
     } finally {
       setIsSending(false);
       setStartMenuStep("hidden");
@@ -1110,7 +1100,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
           leads.find((item) => normalizeText(item.nome).includes(targetName) || targetName.includes(normalizeText(item.nome)));
 
         if (!lead) {
-          throw new Error("Lead não encontrado.");
+          appendAiMessage("Lead não encontrado.");
+          return;
         }
 
         appendAiMessage(formatLeadDetalhes(lead));
@@ -1144,7 +1135,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
             clientes.find((cliente) => normalizeText(cliente.nomeCompleto) === target) ||
             clientes.find((cliente) => normalizeText(cliente.nomeCompleto).includes(target) || target.includes(normalizeText(cliente.nomeCompleto)));
           if (!item) {
-            throw new Error("Cliente não encontrado.");
+            appendAiMessage("Cliente não encontrado.");
+            return;
           }
           const link = `${origin}/cadastros/clientes?editId=${item.id}`;
           appendAiMessage(formatClienteDetalhes(item, link));
@@ -1156,7 +1148,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
             fornecedores.find((fornecedor) => normalizeText(fornecedor.nomeFantasia) === target) ||
             fornecedores.find((fornecedor) => normalizeText(fornecedor.nomeFantasia).includes(target) || target.includes(normalizeText(fornecedor.nomeFantasia)));
           if (!item) {
-            throw new Error("Fornecedor não encontrado.");
+            appendAiMessage("Fornecedor não encontrado.");
+            return;
           }
           const link = `${origin}/cadastros/fornecedores?editId=${item.id}`;
           appendAiMessage(formatFornecedorDetalhes(item, link));
@@ -1168,7 +1161,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
             produtos.find((produto) => normalizeText(produto.nome) === target) ||
             produtos.find((produto) => normalizeText(produto.nome).includes(target) || target.includes(normalizeText(produto.nome)));
           if (!item) {
-            throw new Error("Produto não encontrado.");
+            appendAiMessage("Produto não encontrado.");
+            return;
           }
           const link = `${origin}/cadastros/produtos?editId=${item.id}`;
           appendAiMessage(formatProdutoDetalhes(item, link));
@@ -1180,7 +1174,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
             tarefas.find((tarefa) => normalizeText(tarefa.titulo) === target) ||
             tarefas.find((tarefa) => normalizeText(tarefa.titulo).includes(target) || target.includes(normalizeText(tarefa.titulo)));
           if (!item) {
-            throw new Error("Tarefa não encontrada.");
+            appendAiMessage("Tarefa não encontrada.");
+            return;
           }
           const link = `${origin}/cadastros/tarefas?editId=${item.id}`;
           appendAiMessage(formatTarefaDetalhes(item, link));
@@ -1192,13 +1187,15 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
             funcionarios.find((funcionario) => normalizeText(funcionario.name) === target) ||
             funcionarios.find((funcionario) => normalizeText(funcionario.name).includes(target) || target.includes(normalizeText(funcionario.name)));
           if (!item) {
-            throw new Error("Funcionário não encontrado.");
+            appendAiMessage("Funcionário não encontrado.");
+            return;
           }
           const link = `${origin}/funcionario`;
           appendAiMessage(formatFuncionarioDetalhes(item, link));
           setSelectedCadastroAction({ link, label: "Abrir cadastro de funcionário" });
         } else {
-          throw new Error("Tipo de cadastro não reconhecido.");
+          appendAiMessage("Tipo de cadastro não reconhecido.");
+          return;
         }
       } catch (error) {
         appendAiMessage(error instanceof Error ? error.message : "Não foi possível exibir os detalhes do cadastro selecionado.");
@@ -1215,7 +1212,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       const numero = choice.label.split("|")[0]?.trim();
       const cliente = choice.label.split("|")[1]?.trim() || "Cliente não informado";
       if (!numero) {
-        throw new Error("Não foi possível identificar o número do item selecionado.");
+        appendAiMessage("Não foi possível identificar o número do item selecionado.");
+        return;
       }
 
       const orcamento = await buscarOrcamentoPorNumero(numero);

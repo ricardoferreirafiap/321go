@@ -153,7 +153,8 @@ export default function CadastroFornecedores() {
       const response = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
 
       if (!response.ok) {
-        throw new Error("Falha ao consultar CEP.");
+        setErro("Falha ao consultar CEP.");
+        return;
       }
 
       const data = await response.json();

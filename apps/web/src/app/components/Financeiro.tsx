@@ -336,15 +336,13 @@ export default function Financeiro() {
     const { de, ate } = periodoParaDatas;
     return [...lancamentos]
       .filter((item) => {
-        if (filtroTipo !== "todos" && item.tipo !== filtroTipo) return false;
-        if (filtroTexto.trim()) {
-          const busca = filtroTexto.trim().toLowerCase();
-          const textoItem = `${item.descricao} ${item.orcamentoNumero || ""} ${item.cliente || ""}`.toLowerCase();
-          if (!textoItem.includes(busca)) return false;
-        }
-        if (de && item.data < de) return false;
-        if (ate && item.data > ate) return false;
-        return true;
+        const busca = filtroTexto.trim().toLowerCase();
+        const textoItem = `${item.descricao} ${item.orcamentoNumero || ""} ${item.cliente || ""}`.toLowerCase();
+        const matchesTipo = filtroTipo === "todos" || item.tipo === filtroTipo;
+        const matchesTexto = !busca || textoItem.includes(busca);
+        const matchesDataInicial = !de || item.data >= de;
+        const matchesDataFinal = !ate || item.data <= ate;
+        return matchesTipo && matchesTexto && matchesDataInicial && matchesDataFinal;
       })
       .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
   }, [lancamentos, filtroTipo, filtroTexto, periodoParaDatas]);
