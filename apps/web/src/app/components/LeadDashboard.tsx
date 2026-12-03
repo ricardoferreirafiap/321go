@@ -113,7 +113,7 @@ function montarSerieMensal(
 }
 
 export default function LeadDashboard() {
-  const [filtroAtivo, setFiltroAtivo] = useState("Mês");
+  const [filtroAtivo, setFiltroAtivo] = useState("Tudo");
   const [dataInicio, setDataInicio] = useState("");
   const [dataFim, setDataFim] = useState("");
   const [cardAtivo, setCardAtivo] = useState<CardFinanceiro>("receitas");
