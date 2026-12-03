@@ -1,5 +1,4 @@
 ﻿import { useEffect, useState, useMemo } from "react";
-import { useNavigate } from "react-router";
 import {
   ChevronLeft, ChevronRight, Plus, Calendar, Clock, User, X, Check, Trash2, Edit2, RefreshCw, ChevronUp, ChevronDown, ExternalLink,
 } from "lucide-react";
@@ -23,15 +22,17 @@ import { listarFuncionarios, type Funcionario } from "../data/funcionariosApi";
 
 type FiltroPeriodo = "semana" | "mes" | "ano";
 
+const TIPO_REUNIAO = "Reuni\u00e3o" as const;
+
 const tipoConfig: Record<TipoEvento, { cor: string; bg: string; dot: string }> = {
-  "Reunião":  { cor: "text-blue-700",   bg: "bg-blue-100",   dot: "bg-blue-500" },
+  [TIPO_REUNIAO]: { cor: "text-blue-700", bg: "bg-blue-100", dot: "bg-blue-500" },
   "Viagem":   { cor: "text-purple-700", bg: "bg-purple-100", dot: "bg-purple-500" },
   "Tarefa":   { cor: "text-yellow-700", bg: "bg-yellow-100", dot: "bg-yellow-500" },
   "Lembrete": { cor: "text-orange-700", bg: "bg-orange-100", dot: "bg-orange-500" },
   "Outro":    { cor: "text-gray-700",   bg: "bg-gray-100",   dot: "bg-gray-400" },
 };
 
-const allTipos: TipoEvento[] = ["Reunião", "Viagem", "Tarefa", "Lembrete", "Outro"];
+const allTipos: TipoEvento[] = [TIPO_REUNIAO, "Viagem", "Tarefa", "Lembrete", "Outro"];
 
 const hoje = new Date();
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -85,7 +86,7 @@ function fimDaSemana(data: Date) {
   return addDias(inicioDaSemana(data), 6);
 }
 
-const vazio: EventoPayload = { titulo: "", descricao: "", data: toDateStr(hoje), hora: "09:00", tipo: "Reunião", cliente: "", agente: "" };
+const vazio: EventoPayload = { titulo: "", descricao: "", data: toDateStr(hoje), hora: "09:00", tipo: TIPO_REUNIAO, cliente: "", agente: "" };
 
 function formatarData(d: string) {
   if (!d) return "";
@@ -107,7 +108,6 @@ const PALETA_CLIENTES = [
 ];
 
 export default function Agenda() {
-  const navigate = useNavigate();
   const [eventos, setEventos]           = useState<Evento[]>([]);
   const [clientes, setClientes]         = useState<Cliente[]>([]);
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([]);
