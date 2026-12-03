@@ -59,6 +59,19 @@ function addDias(data: Date, dias: number) {
   return d;
 }
 
+function diasEntre(inicio: string, fim: string): string[] {
+  const datas: string[] = [];
+  const cursor = fromDateStr(inicio);
+  const limite = fromDateStr(fim);
+
+  while (cursor <= limite) {
+    datas.push(toDateStr(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return datas;
+}
+
 function inicioDaSemana(data: Date) {
   const d = new Date(data);
   const diaSemana = d.getDay();
@@ -423,6 +436,74 @@ export default function Agenda() {
     .filter(e => e.data >= inicioStr && e.data <= fimStr)
     .sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
 
+  const eventosViagemDoDia = diaSelecionado
+    ? intervalosViagem
+        .flatMap((intervalo, index) => {
+          const checkout = intervalo.checkout ?? intervalo.checkin;
+          if (diaSelecionado < intervalo.checkin || diaSelecionado > checkout) {
+            return [];
+          }
+
+          let titulo = `Viagem - ${intervalo.cliente || "Cliente sem nome"}`;
+          if (diaSelecionado === intervalo.checkin && diaSelecionado === checkout) {
+            titulo = `Check-in e Check-out - ${intervalo.cliente || "Cliente sem nome"}`;
+          } else if (diaSelecionado === intervalo.checkin) {
+            titulo = `Check-in - ${intervalo.cliente || "Cliente sem nome"}`;
+          } else if (diaSelecionado === checkout) {
+            titulo = `Check-out - ${intervalo.cliente || "Cliente sem nome"}`;
+          }
+
+          return [{
+            id: -(index + 1),
+            titulo,
+            descricao: "Viagem cadastrada a partir dos orçamentos.",
+            data: diaSelecionado,
+            hora: "00:00",
+            tipo: "Viagem",
+            cliente: intervalo.cliente,
+            agente: "",
+          } satisfies Evento];
+        })
+        .sort((a, b) => (a.titulo).localeCompare(b.titulo))
+    : [];
+
+  const eventosViagemDoPeriodo = intervalosViagem
+    .flatMap((intervalo, index) => {
+      const checkout = intervalo.checkout ?? intervalo.checkin;
+      const inicioIntersecao = intervalo.checkin > inicioStr ? intervalo.checkin : inicioStr;
+      const fimIntersecao = checkout < fimStr ? checkout : fimStr;
+
+      if (inicioIntersecao > fimIntersecao) {
+        return [];
+      }
+
+      return diasEntre(inicioIntersecao, fimIntersecao).map((data, diaIndex) => {
+        let titulo = `Viagem - ${intervalo.cliente || "Cliente sem nome"}`;
+        if (data === intervalo.checkin && data === checkout) {
+          titulo = `Check-in e Check-out - ${intervalo.cliente || "Cliente sem nome"}`;
+        } else if (data === intervalo.checkin) {
+          titulo = `Check-in - ${intervalo.cliente || "Cliente sem nome"}`;
+        } else if (data === checkout) {
+          titulo = `Check-out - ${intervalo.cliente || "Cliente sem nome"}`;
+        }
+
+        return {
+          id: -((index + 1) * 1000 + diaIndex),
+          titulo,
+          descricao: "Viagem cadastrada a partir dos orçamentos.",
+          data,
+          hora: "00:00",
+          tipo: "Viagem",
+          cliente: intervalo.cliente,
+          agente: "",
+        } satisfies Evento;
+      });
+    })
+    .sort((a, b) => (a.data + a.hora + a.titulo).localeCompare(b.data + b.hora + b.titulo));
+
+  const eventosDiaExibicao = eventosSelecionados.length > 0 ? eventosSelecionados : eventosViagemDoDia;
+  const eventosPeriodoExibicao = eventosDoPeriodo.length > 0 ? eventosDoPeriodo : eventosViagemDoPeriodo;
+
   const tituloPeriodo =
     filtroPeriodo === "semana"
       ? `${formatarData(inicioStr)} - ${formatarData(fimStr)}`
@@ -728,11 +809,11 @@ export default function Agenda() {
             </CardHeader>
             {!cardStates.eventosDia && (
             <CardContent>
-              {eventosSelecionados.length === 0 ? (
+              {eventosDiaExibicao.length === 0 ? (
                 <p className="text-sm text-gray-400 text-center py-4">Nenhum evento neste dia.</p>
               ) : (
                 <div className="space-y-2 max-h-[320px] overflow-y-auto pr-1">
-                  {eventosSelecionados.map(ev => {
+                  {eventosDiaExibicao.map(ev => {
                     const cfg = tipoConfig[ev.tipo];
                     return (
                       <div key={ev.id} className={`rounded-lg p-3 ${cfg.bg} flex items-start justify-between gap-2`}>
@@ -776,11 +857,11 @@ export default function Agenda() {
             </CardHeader>
             {!cardStates.eventosPeriodo && (
             <CardContent>
-              {eventosDoPeriodo.length === 0 ? (
+              {eventosPeriodoExibicao.length === 0 ? (
                 <p className="text-sm text-gray-400 text-center py-4">Sem eventos no período selecionado.</p>
               ) : (
                 <div className="space-y-2 max-h-[320px] overflow-y-scroll pr-1">
-                  {eventosDoPeriodo.map(ev => {
+                  {eventosPeriodoExibicao.map(ev => {
                     const cfg = tipoConfig[ev.tipo];
                     return (
                       <div key={ev.id} onClick={() => setDiaSel(ev.data)} className="flex items-start gap-3 p-2 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors">
