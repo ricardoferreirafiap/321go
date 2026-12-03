@@ -144,6 +144,8 @@ const statusViagemConfig: Record<StatusViagem, { bg: string; cor: string }> = {
   [STATUS_VIAGEM_FINALIZADA]: { bg: "bg-teal-100",   cor: "text-teal-700" },
 };
 
+type FiltroStatusViagemCard = "TODAS" | StatusViagem;
+
 const secoesOrcamento = ["Pacotes", "Roteiro", "Day by Day", "Transporte", "Restaurante", "Experiências"] as const;
 type SecaoOrcamento = typeof secoesOrcamento[number];
 
@@ -670,6 +672,7 @@ export default function Roteiros() {
   const [form, setForm] = useState<OrcamentoPayload>(orcVazio());
   const [busca, setBusca] = useState("");
   const filtroStatus: StatusOrc | "Todos" = "Todos";
+  const [filtroStatusViagemCard, setFiltroStatusViagemCard] = useState<FiltroStatusViagemCard>("TODAS");
   const [expandidos, setExpandidos] = useState<Set<number>>(new Set());
   const [section, setSection] = useState<SecaoOrcamento>("Pacotes");
   const [pacotes, setPacotes] = useState<any[]>([]);
@@ -1013,7 +1016,9 @@ export default function Roteiros() {
   const filtrados = lista.filter((o) => {
     const q = busca.toLowerCase();
     const match = o.numero.toLowerCase().includes(q) || o.cliente.toLowerCase().includes(q) || o.email.toLowerCase().includes(q);
-    return match && (filtroStatus === "Todos" || o.status === filtroStatus);
+    const matchStatusOrcamento = filtroStatus === "Todos" || o.status === filtroStatus;
+    const matchStatusViagem = filtroStatusViagemCard === "TODAS" || o.statusViagem === filtroStatusViagemCard;
+    return match && matchStatusOrcamento && matchStatusViagem;
   });
 
   function toggleExpandir(id: number) {
@@ -2478,18 +2483,35 @@ Clima:`;
             </button>
           </div>
           {!cardsResumoMinimizados && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
-              <Card className="w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+              <Card
+                onClick={() => setFiltroStatusViagemCard("TODAS")}
+                className={`w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatusViagemCard === "TODAS" ? "ring-2 ring-indigo-500 bg-indigo-50" : ""}`}
+              >
+                <div className="w-9 h-9 rounded-lg bg-indigo-100 flex items-center justify-center"><Calendar className="w-4 h-4 text-indigo-600" /></div>
+                <p className="text-xs text-gray-500 text-center">Todas as Viagens</p>
+                <p className="text-base font-bold text-gray-900 text-center">{lista.length}</p>
+              </Card>
+              <Card
+                onClick={() => setFiltroStatusViagemCard(STATUS_VIAGEM_NAO_INICIADA)}
+                className={`w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatusViagemCard === STATUS_VIAGEM_NAO_INICIADA ? "ring-2 ring-indigo-500 bg-indigo-50" : ""}`}
+              >
                 <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center"><Calendar className="w-4 h-4 text-slate-600" /></div>
                 <p className="text-xs text-gray-500 text-center">{lista.filter((o) => o.statusViagem === STATUS_VIAGEM_NAO_INICIADA).length === 1 ? "Viagem Não Iniciada" : "Viagens Não Iniciadas"}</p>
                 <p className="text-base font-bold text-gray-900 text-center">{lista.filter((o) => o.statusViagem === STATUS_VIAGEM_NAO_INICIADA).length}</p>
               </Card>
-              <Card className="w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md">
+              <Card
+                onClick={() => setFiltroStatusViagemCard(STATUS_VIAGEM_EM_ANDAMENTO)}
+                className={`w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatusViagemCard === STATUS_VIAGEM_EM_ANDAMENTO ? "ring-2 ring-indigo-500 bg-indigo-50" : ""}`}
+              >
                 <div className="w-9 h-9 rounded-lg bg-sky-100 flex items-center justify-center"><Calendar className="w-4 h-4 text-sky-600" /></div>
                 <p className="text-xs text-gray-500 text-center">{lista.filter((o) => o.statusViagem === STATUS_VIAGEM_EM_ANDAMENTO).length === 1 ? "Viagem Em Andamento" : "Viagens Em Andamento"}</p>
                 <p className="text-base font-bold text-gray-900 text-center">{lista.filter((o) => o.statusViagem === STATUS_VIAGEM_EM_ANDAMENTO).length}</p>
               </Card>
-              <Card className="w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md">
+              <Card
+                onClick={() => setFiltroStatusViagemCard(STATUS_VIAGEM_FINALIZADA)}
+                className={`w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatusViagemCard === STATUS_VIAGEM_FINALIZADA ? "ring-2 ring-indigo-500 bg-indigo-50" : ""}`}
+              >
                 <div className="w-9 h-9 rounded-lg bg-teal-100 flex items-center justify-center"><Calendar className="w-4 h-4 text-teal-600" /></div>
                 <p className="text-xs text-gray-500 text-center">{lista.filter((o) => o.statusViagem === STATUS_VIAGEM_FINALIZADA).length === 1 ? "Viagem Finalizada" : "Viagens Finalizadas"}</p>
                 <p className="text-base font-bold text-gray-900 text-center">{lista.filter((o) => o.statusViagem === STATUS_VIAGEM_FINALIZADA).length}</p>
@@ -2507,6 +2529,9 @@ Clima:`;
               {busca && <button onClick={() => setBusca("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"><X className="w-4 h-4" /></button>}
             </div>
           </div>
+          <p className="mt-3 text-xs text-gray-500">
+            Filtro de viagem ativo: {filtroStatusViagemCard === "TODAS" ? "Todas as viagens" : filtroStatusViagemCard}
+          </p>
         </Card>
 
         {erro && (
