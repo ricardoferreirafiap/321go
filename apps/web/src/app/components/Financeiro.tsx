@@ -334,6 +334,15 @@ export default function Financeiro() {
 
   const transacoesFiltradas = useMemo(() => {
     const { de, ate } = periodoParaDatas;
+
+    const obterNomeClienteOrdenacao = (item: LancamentoFinanceiro) => {
+      const nomeClienteDireto = (item.cliente ?? "").trim();
+      if (nomeClienteDireto) return nomeClienteDireto;
+
+      const partesDescricao = item.descricao.split(" - ");
+      return (partesDescricao[partesDescricao.length - 1] ?? "").trim();
+    };
+
     return [...lancamentos]
       .filter((item) => {
         const busca = filtroTexto.trim().toLowerCase();
@@ -344,7 +353,21 @@ export default function Financeiro() {
         const matchesDataFinal = !ate || item.data <= ate;
         return matchesTipo && matchesTexto && matchesDataInicial && matchesDataFinal;
       })
-      .sort((a, b) => new Date(b.data).getTime() - new Date(a.data).getTime());
+      .sort((a, b) => {
+        const nomeClienteA = obterNomeClienteOrdenacao(a);
+        const nomeClienteB = obterNomeClienteOrdenacao(b);
+
+        if (nomeClienteA && !nomeClienteB) return -1;
+        if (!nomeClienteA && nomeClienteB) return 1;
+
+        const comparacaoCliente = nomeClienteA.localeCompare(nomeClienteB, "pt-BR", { sensitivity: "base" });
+        if (comparacaoCliente !== 0) return comparacaoCliente;
+
+        const comparacaoDescricao = a.descricao.localeCompare(b.descricao, "pt-BR", { sensitivity: "base" });
+        if (comparacaoDescricao !== 0) return comparacaoDescricao;
+
+        return new Date(b.data).getTime() - new Date(a.data).getTime();
+      });
   }, [lancamentos, filtroTipo, filtroTexto, periodoParaDatas]);
 
   const totaisFiltrados = useMemo(() => {
@@ -634,6 +657,18 @@ export default function Financeiro() {
     );
   }
 
+  function obterDestinoLancamento(transaction: LancamentoFinanceiro) {
+    const porId = transaction.orcamentoId
+      ? todosOrcamentos.find((orcamento) => orcamento.id === transaction.orcamentoId)
+      : undefined;
+    if (porId?.destino?.trim()) return porId.destino.trim();
+
+    const porNumero = transaction.orcamentoNumero
+      ? todosOrcamentos.find((orcamento) => String(orcamento.numero) === String(transaction.orcamentoNumero))
+      : undefined;
+    return (porNumero?.destino ?? "").trim();
+  }
+
   async function salvarLancamento() {
     if (!editandoId && tipo === "receita" && !orcamentoId) {
       setErro("Selecione um orçamento aprovado para lançar a receita.");
@@ -877,32 +912,30 @@ export default function Financeiro() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-xs text-gray-500 uppercase tracking-wide">
-                        <th className="pb-2 text-left font-medium">Descrição</th>
-                        <th className="pb-2 text-left font-medium">Data</th>
+                        <th className="pb-2 text-left font-medium">Orçamento</th>
                         <th className="pb-2 text-right font-medium">Valor</th>
-                        <th className="pb-2 text-right font-medium">% Comissão</th>
-                        <th className="pb-2 text-right font-medium">Valor Comissão</th>
+                        <th className="pb-2 text-right font-medium">Comissão</th>
                         <th className="pb-2 text-right font-medium">Ações</th>
                       </tr>
                     </thead>
                     <tbody>
                       {transacoesFiltradas.map((transaction) => {
                         const positivo = transaction.tipo === "receita";
+                        const destino = obterDestinoLancamento(transaction);
                         return (
                           <tr key={transaction.id} className={`border-b last:border-b-0 ${transaction.oculto ? "opacity-50" : ""}`}>
                             <td className="py-3 pr-4">
                               {renderDescricao(transaction)}
                               {transaction.oculto && <p className="text-xs text-amber-600 mt-0.5">Oculta (não entra na soma)</p>}
                               {transaction.orcamentoNumero && (
-                                <p className="text-xs text-gray-500 mt-0.5">Orçamento #{transaction.orcamentoNumero} - {transaction.cliente}</p>
+                                <p className="text-xs text-gray-500 mt-0.5">
+                                  {transaction.cliente ? `${transaction.cliente}${destino ? ` - ${destino}` : ""} - ` : destino ? `${destino} - ` : ""}
+                                  Orçamento #{transaction.orcamentoNumero}
+                                </p>
                               )}
                             </td>
-                            <td className="py-3 pr-4 text-gray-500 whitespace-nowrap">{formatarData(transaction.data)}</td>
                             <td className={`py-3 pr-4 text-right font-semibold whitespace-nowrap ${positivo ? "text-green-600" : "text-red-600"}`}>
                               {positivo ? "+ " : "- "}{formatarMoeda(transaction.valor)}
-                            </td>
-                            <td className="py-3 pr-4 text-right text-gray-700 whitespace-nowrap">
-                              {transaction.comissaoPercentual !== null ? `${transaction.comissaoPercentual}%` : <span className="text-gray-300">—</span>}
                             </td>
                             <td className="py-3 pr-4 text-right text-gray-700 whitespace-nowrap">
                               {transaction.comissaoValor !== null ? formatarMoeda(transaction.comissaoValor) : <span className="text-gray-300">—</span>}
@@ -923,13 +956,12 @@ export default function Financeiro() {
                     </tbody>
                     <tfoot>
                       <tr className="border-t-2 border-gray-200 bg-gray-50 font-semibold text-sm">
-                        <td colSpan={2} className="py-3 pr-4 text-gray-700">Total ({transacoesFiltradas.length})</td>
+                        <td className="py-3 pr-4 text-gray-700">Total ({transacoesFiltradas.length})</td>
                         <td className="py-3 pr-4 text-right">
                           <span className="text-green-600">+{formatarMoeda(totaisFiltrados.receitas)}</span>
                           <span className="text-gray-400 mx-1">/</span>
                           <span className="text-red-600">-{formatarMoeda(totaisFiltrados.despesas)}</span>
                         </td>
-                        <td className="py-3 pr-4 text-right text-gray-400">—</td>
                         <td className="py-3 pr-4 text-right text-gray-700">
                           {totaisFiltrados.totalComissao > 0 ? formatarMoeda(totaisFiltrados.totalComissao) : <span className="text-gray-400">—</span>}
                         </td>
@@ -943,6 +975,7 @@ export default function Financeiro() {
                 <div className="md:hidden space-y-3">
                   {transacoesFiltradas.map((transaction) => {
                     const positivo = transaction.tipo === "receita";
+                    const destino = obterDestinoLancamento(transaction);
                     return (
                       <div key={transaction.id} className={`rounded-lg border p-3 ${transaction.oculto ? "opacity-50 bg-gray-50" : "bg-white"}`}>
                         <div className="flex items-start justify-between gap-2 mb-1">
@@ -953,7 +986,11 @@ export default function Financeiro() {
                         </div>
                         <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500 mb-2">
                           <span>{formatarData(transaction.data)}</span>
-                          {transaction.orcamentoNumero && <span>· Orç. #{transaction.orcamentoNumero}</span>}
+                          {transaction.orcamentoNumero && (
+                            <span>
+                              · {transaction.cliente ? `${transaction.cliente}${destino ? ` - ${destino}` : ""} - ` : destino ? `${destino} - ` : ""}Orç. #{transaction.orcamentoNumero}
+                            </span>
+                          )}
                           {transaction.oculto && <span className="text-amber-600">· Oculta</span>}
                         </div>
                         {(transaction.comissaoPercentual !== null || transaction.comissaoValor !== null) && (
