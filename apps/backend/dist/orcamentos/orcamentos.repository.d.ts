@@ -11,9 +11,9 @@ export declare class OrcamentosRepository {
     private toJsonUpdateValue;
     findAll(): Prisma.PrismaPromise<{
         cliente: string;
-        id: bigint;
         formaPagamento: string;
         parcelas: number;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -43,9 +43,9 @@ export declare class OrcamentosRepository {
     }[]>;
     findOne(id: number): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
-        id: bigint;
         formaPagamento: string;
         parcelas: number;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -75,9 +75,9 @@ export declare class OrcamentosRepository {
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     findByNumero(numero: string): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
-        id: bigint;
         formaPagamento: string;
         parcelas: number;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -107,9 +107,9 @@ export declare class OrcamentosRepository {
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     findByPublicToken(publicToken: string): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
-        id: bigint;
         formaPagamento: string;
         parcelas: number;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;
@@ -139,9 +139,9 @@ export declare class OrcamentosRepository {
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     create(dto: CreateOrcamentoDto): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
-        id: bigint;
         formaPagamento: string | null;
         parcelas: number | null;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string | null;
@@ -171,9 +171,9 @@ export declare class OrcamentosRepository {
     }, never, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     update(id: number, dto: UpdateOrcamentoDto): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
-        id: bigint;
         formaPagamento: string | null;
         parcelas: number | null;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string | null;
@@ -208,9 +208,9 @@ export declare class OrcamentosRepository {
     }, never, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
     remove(id: number): Promise<{
         cliente: string;
-        id: bigint;
         formaPagamento: string;
         parcelas: number;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         email: string;

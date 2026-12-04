@@ -6,9 +6,9 @@ export declare class EventosRepository {
     constructor(prisma: PrismaService);
     findAll(): import(".prisma/client").Prisma.PrismaPromise<{
         cliente: string | null;
-        id: bigint;
         tipo: string;
         descricao: string | null;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         titulo: string;
@@ -18,9 +18,9 @@ export declare class EventosRepository {
     }[]>;
     findOne(id: number): import(".prisma/client").Prisma.Prisma__EventoClient<{
         cliente: string | null;
-        id: bigint;
         tipo: string;
         descricao: string | null;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         titulo: string;
@@ -30,9 +30,9 @@ export declare class EventosRepository {
     }, null, import("@prisma/client/runtime/client").DefaultArgs, import(".prisma/client").Prisma.PrismaClientOptions>;
     create(dto: CreateEventoDto): import(".prisma/client").Prisma.Prisma__EventoClient<{
         cliente: string | null;
-        id: bigint;
         tipo: string;
         descricao: string | null;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         titulo: string;
@@ -42,9 +42,9 @@ export declare class EventosRepository {
     }, never, import("@prisma/client/runtime/client").DefaultArgs, import(".prisma/client").Prisma.PrismaClientOptions>;
     update(id: number, dto: UpdateEventoDto): import(".prisma/client").Prisma.Prisma__EventoClient<{
         cliente: string | null;
-        id: bigint;
         tipo: string;
         descricao: string | null;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         titulo: string;
@@ -54,9 +54,9 @@ export declare class EventosRepository {
     }, never, import("@prisma/client/runtime/client").DefaultArgs, import(".prisma/client").Prisma.PrismaClientOptions>;
     remove(id: number): import(".prisma/client").Prisma.Prisma__EventoClient<{
         cliente: string | null;
-        id: bigint;
         tipo: string;
         descricao: string | null;
+        id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
         titulo: string;

@@ -36,6 +36,7 @@ import {
   type LancamentoFinanceiro,
 } from "../data/financeiroApi";
 import { criarEvento } from "../data/eventosApi";
+import { toast } from "sonner";
 
 // ─── Utilitários de comissão (espelhados de Financeiro.tsx) ─────────────────
 
@@ -915,11 +916,19 @@ export default function Orcamentos() {
     }
   }, [form, pacotes, voos, hospedagem, roteiro, dayByDay, transporte, restaurante, experiencias, perfilViagemSelecionado, tela]);
 
-  const filtrados = lista.filter((o) => {
-    const q = busca.toLowerCase();
-    const match = o.numero.toLowerCase().includes(q) || o.cliente.toLowerCase().includes(q) || o.email.toLowerCase().includes(q);
-    return match && (filtroStatus === "Todos" || o.status === filtroStatus);
-  });
+  const filtrados = lista
+    .filter((o) => {
+      const q = busca.toLowerCase();
+      const match = o.numero.toLowerCase().includes(q) || o.cliente.toLowerCase().includes(q) || o.email.toLowerCase().includes(q);
+      return match && (filtroStatus === "Todos" || o.status === filtroStatus);
+    })
+    .sort((a, b) => {
+      const clienteComparacao = a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" });
+      if (clienteComparacao !== 0) {
+        return clienteComparacao;
+      }
+      return a.numero.localeCompare(b.numero, "pt-BR", { sensitivity: "base" });
+    });
 
   const totais = {
     total: lista.reduce((a, o) => a + calcTotalOrcamento(o), 0),
@@ -1149,6 +1158,7 @@ export default function Orcamentos() {
       if (editando) {
         await atualizarOrcamento(editando.id, orcComSecoes);
         await carregarOrcamentos();
+        toast.success("Salvo com Sucesso");
         setHouveAlteracoes(false);
         if (sairAposSalvar) voltar();
         return editando.id;
@@ -1164,6 +1174,7 @@ export default function Orcamentos() {
       );
 
       await carregarOrcamentos();
+      toast.success("Salvo com Sucesso");
       setHouveAlteracoes(false);
       if (sairAposSalvar) voltar();
       return criado.id;
@@ -1421,10 +1432,9 @@ export default function Orcamentos() {
                       {/* Cliente */}
                       <div className="flex flex-col sm:col-span-2 md:col-span-2">
                         <Label htmlFor="cliente">Cliente *</Label>
-                        <Input
+                        <select
                             id="cliente"
                             value={form.cliente}
-                            placeholder="Digite o nome do cliente"
                             onChange={(e) => {
                               const nome = e.target.value;
                               const cliente = clientesAtivos.find((item) => (item.nomeCompleto || item.nome) === nome);
@@ -1436,8 +1446,21 @@ export default function Orcamentos() {
                                 email: cliente?.email ?? funcionario?.email ?? fornecedor?.email ?? "",
                               });
                             }}
-                            className="mt-1"
-                        />
+                            className="mt-1 flex h-9 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                        >
+                          <option value="">Selecione um cliente</option>
+                          {[
+                            ...clientesAtivos.map((c) => ({ nome: c.nomeCompleto || c.nome, tipo: "Cliente" as const })),
+                            ...funcionariosAtivos.map((f) => ({ nome: f.name, tipo: "Funcionário" as const })),
+                            ...fornecedoresAtivos.map((f) => ({ nome: f.nomeFantasia || f.razaoSocial, tipo: "Fornecedor" as const })),
+                          ]
+                            .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+                            .map((item) => (
+                              <option key={`${item.tipo}-${item.nome}`} value={item.nome}>
+                                {item.nome}
+                              </option>
+                            ))}
+                        </select>
                       </div>
                       {/* Status */}
                       <div className="flex flex-col">

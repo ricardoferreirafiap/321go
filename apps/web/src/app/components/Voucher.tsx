@@ -1013,13 +1013,21 @@ export default function Roteiros() {
     }
   }, [form, pacotes, voos, hospedagem, roteiro, dayByDay, transporte, restaurante, experiencias, perfilViagemSelecionado, tela]);
 
-  const filtrados = lista.filter((o) => {
-    const q = busca.toLowerCase();
-    const match = o.numero.toLowerCase().includes(q) || o.cliente.toLowerCase().includes(q) || o.email.toLowerCase().includes(q);
-    const matchStatusOrcamento = filtroStatus === "Todos" || o.status === filtroStatus;
-    const matchStatusViagem = filtroStatusViagemCard === "TODAS" || o.statusViagem === filtroStatusViagemCard;
-    return match && matchStatusOrcamento && matchStatusViagem;
-  });
+  const filtrados = lista
+    .filter((o) => {
+      const q = busca.toLowerCase();
+      const match = o.numero.toLowerCase().includes(q) || o.cliente.toLowerCase().includes(q) || o.email.toLowerCase().includes(q);
+      const matchStatusOrcamento = filtroStatus === "Todos" || o.status === filtroStatus;
+      const matchStatusViagem = filtroStatusViagemCard === "TODAS" || o.statusViagem === filtroStatusViagemCard;
+      return match && matchStatusOrcamento && matchStatusViagem;
+    })
+    .sort((a, b) => {
+      const clienteComparacao = a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" });
+      if (clienteComparacao !== 0) {
+        return clienteComparacao;
+      }
+      return a.numero.localeCompare(b.numero, "pt-BR", { sensitivity: "base" });
+    });
 
   function toggleExpandir(id: number) {
     setExpandidos((prev) => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
