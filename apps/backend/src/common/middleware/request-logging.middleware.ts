@@ -9,22 +9,32 @@ export class RequestLoggingMiddleware implements NestMiddleware {
     const { method, originalUrl, ip } = req;
     const startedAt = Date.now();
     const sourceSuffix = this.buildSourceSuffix(req);
+    const requestIdSuffix = this.buildRequestIdSuffix(req);
 
-    this.logger.log(`[${method}] ${originalUrl}${sourceSuffix} - ${ip || 'unknown-ip'} started`);
+    this.logger.log(`[${method}] ${originalUrl}${requestIdSuffix}${sourceSuffix} - ${ip || 'unknown-ip'} started`);
 
     res.on('finish', () => {
       const duration = Date.now() - startedAt;
-      this.logger.log(`[${method}] ${originalUrl}${sourceSuffix} - ${res.statusCode} (${duration}ms)`);
+      this.logger.log(`[${method}] ${originalUrl}${requestIdSuffix}${sourceSuffix} - ${res.statusCode} (${duration}ms)`);
     });
 
     res.on('close', () => {
       if (!res.writableEnded) {
         const duration = Date.now() - startedAt;
-        this.logger.warn(`[${method}] ${originalUrl}${sourceSuffix} - closed before completion (${duration}ms)`);
+        this.logger.warn(`[${method}] ${originalUrl}${requestIdSuffix}${sourceSuffix} - closed before completion (${duration}ms)`);
       }
     });
 
     next();
+  }
+
+  private buildRequestIdSuffix(req: Request): string {
+    const value = req.header('x-request-id');
+    if (!value) {
+      return '';
+    }
+
+    return ` requestId=${String(value).trim().slice(0, 80)}`;
   }
 
   private buildSourceSuffix(req: Request): string {

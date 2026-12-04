@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
@@ -21,18 +21,34 @@ function resolveDatabaseUrl(): string {
   return value.trim();
 }
 
+function sanitizeDatabaseTarget(connectionString: string): string {
+  try {
+    const url = new URL(connectionString);
+    return `${url.protocol}//${url.hostname}${url.port ? `:${url.port}` : ''}${url.pathname}`;
+  } catch {
+    return 'invalid-database-url';
+  }
+}
+
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(PrismaService.name);
+  private readonly databaseUrl: string;
+
   constructor() {
+    const databaseUrl = resolveDatabaseUrl();
     const adapter = new PrismaPg({
-      connectionString: resolveDatabaseUrl(),
+      connectionString: databaseUrl,
     });
 
     super({ adapter });
+    this.databaseUrl = databaseUrl;
   }
 
   async onModuleInit() {
+    this.logger.log(`Conectando no banco: ${sanitizeDatabaseTarget(this.databaseUrl)}`);
     await this.$connect();
+    this.logger.log('Conexao com banco estabelecida.');
   }
 
   async onModuleDestroy() {

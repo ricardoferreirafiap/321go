@@ -11,14 +11,16 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var LeadsController_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LeadsController = void 0;
 const common_1 = require("@nestjs/common");
 const leads_service_1 = require("./leads.service");
 const create_lead_dto_1 = require("./dto/create-lead.dto");
 const update_lead_dto_1 = require("./dto/update-lead.dto");
-let LeadsController = class LeadsController {
+let LeadsController = LeadsController_1 = class LeadsController {
     leadsService;
+    logger = new common_1.Logger(LeadsController_1.name);
     constructor(leadsService) {
         this.leadsService = leadsService;
     }
@@ -31,8 +33,9 @@ let LeadsController = class LeadsController {
     create(dto) {
         return this.leadsService.create(dto);
     }
-    update(id, dto) {
-        return this.leadsService.update(id, dto);
+    update(id, dto, requestId) {
+        this.logger.log(`Recebido PUT /api/leads/${id}${requestId ? ` (requestId: ${requestId})` : ''}`);
+        return this.leadsService.update(id, dto, requestId);
     }
     remove(id) {
         return this.leadsService.remove(id);
@@ -63,8 +66,9 @@ __decorate([
     (0, common_1.Put)(':id'),
     __param(0, (0, common_1.Param)('id', common_1.ParseIntPipe)),
     __param(1, (0, common_1.Body)()),
+    __param(2, (0, common_1.Headers)('x-request-id')),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Number, update_lead_dto_1.UpdateLeadDto]),
+    __metadata("design:paramtypes", [Number, update_lead_dto_1.UpdateLeadDto, String]),
     __metadata("design:returntype", void 0)
 ], LeadsController.prototype, "update", null);
 __decorate([
@@ -74,7 +78,7 @@ __decorate([
     __metadata("design:paramtypes", [Number]),
     __metadata("design:returntype", void 0)
 ], LeadsController.prototype, "remove", null);
-exports.LeadsController = LeadsController = __decorate([
+exports.LeadsController = LeadsController = LeadsController_1 = __decorate([
     (0, common_1.Controller)('leads'),
     __metadata("design:paramtypes", [leads_service_1.LeadsService])
 ], LeadsController);

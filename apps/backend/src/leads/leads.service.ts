@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { LeadsRepository } from './leads.repository';
 import { CreateLeadDto } from './dto/create-lead.dto';
@@ -19,6 +19,8 @@ export type LeadResponseDto = {
 
 @Injectable()
 export class LeadsService {
+  private readonly logger = new Logger(LeadsService.name);
+
   constructor(private readonly leadsRepository: LeadsRepository) {}
 
   private formatDate(value: unknown, withTime = false): string {
@@ -39,6 +41,10 @@ export class LeadsService {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       (error.code === 'P2021' || error.code === 'P2022')
     );
+  }
+
+  private isRecordNotFoundError(error: unknown): boolean {
+    return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
   }
 
   private toResponse(row: any): LeadResponseDto {
@@ -82,14 +88,23 @@ export class LeadsService {
     return this.toResponse(item);
   }
 
-  async update(id: number, dto: UpdateLeadDto) {
-    const existing = await this.leadsRepository.findOne(id);
-    if (!existing) {
-      throw new NotFoundException('Lead não encontrado');
-    }
+  async update(id: number, dto: UpdateLeadDto, requestId?: string) {
+    const startedAt = Date.now();
+    const requestContext = requestId ? `requestId: ${requestId}, ` : '';
 
-    const item = await this.leadsRepository.update(id, dto);
-    return this.toResponse(item);
+    try {
+      const item = await this.leadsRepository.update(id, dto, requestId);
+      this.logger.log(`${requestContext}Lead ${id} atualizado em ${Date.now() - startedAt}ms`);
+      return this.toResponse(item);
+    } catch (error) {
+      if (this.isRecordNotFoundError(error)) {
+        throw new NotFoundException('Lead não encontrado');
+      }
+
+      const trace = error instanceof Error ? error.stack : undefined;
+      this.logger.error(`${requestContext}Erro ao atualizar lead ${id} após ${Date.now() - startedAt}ms`, trace);
+      throw error;
+    }
   }
 
   async remove(id: number) {

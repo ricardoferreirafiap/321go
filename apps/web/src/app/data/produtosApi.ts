@@ -15,8 +15,11 @@ export interface Produto {
 export type ProdutoPayload = Omit<Produto, 'id'>;
 
 const API_BASE_URL = API_CONFIG.apiBase;
+const REQUEST_TIMEOUT_MS = 30000;
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   let response: Response;
 
   try {
@@ -25,11 +28,18 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         'Content-Type': 'application/json',
         ...(options?.headers || {}),
       },
+      signal: controller.signal,
       ...options,
     });
-  } catch {
+  } catch (error) {
+    window.clearTimeout(timeoutId);
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw new Error(`A requisicao excedeu ${REQUEST_TIMEOUT_MS / 1000}s. Tente novamente.`);
+    }
     throw new Error('Nao foi possivel conectar ao backend. Verifique se o servidor esta rodando e se a URL da API esta correta.');
   }
+
+  window.clearTimeout(timeoutId);
 
   const contentType = response.headers.get('content-type') || '';
   const responseText = await response.text();

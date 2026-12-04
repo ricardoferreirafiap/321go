@@ -6,10 +6,13 @@ import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
 import { Label } from "./ui/label";
+import { toast } from "sonner";
 import { listarFuncionarios, type Funcionario } from "../data/funcionariosApi";
+import { API_CONFIG } from "../data/apiConfig";
 import {
   atualizarLead,
   criarLead,
+  LeadsApiError,
   listarLeads,
   type Lead,
   type LeadPayload,
@@ -28,6 +31,19 @@ const leadVazio = (): LeadPayload => ({
   atendente: "",
 });
 
+const textoSeguro = (value: unknown): string => (typeof value === "string" ? value : "");
+
+const leadParaFormulario = (lead: Lead): LeadPayload => ({
+  nome: textoSeguro(lead.nome),
+  email: textoSeguro(lead.email),
+  whatsapp: textoSeguro(lead.whatsapp),
+  status: lead.status,
+  statusCrm: lead.statusCrm,
+  viagens: lead.viagens,
+  criadoEm: lead.criadoEm,
+  atendente: textoSeguro(lead.atendente),
+});
+
 const statusConfig: Record<StatusLead, { bg: string; cor: string }> = {
   "Novo": { bg: "bg-blue-100", cor: "text-blue-700" },
   "Em Contato": { bg: "bg-yellow-100", cor: "text-yellow-700" },
@@ -38,6 +54,22 @@ const statusConfig: Record<StatusLead, { bg: string; cor: string }> = {
 
 const allStatus: StatusLead[] = ["Novo", "Em Contato", "Qualificado", "Perdido", "Vendido"];
 const allCrmStatus: StatusCrm[] = ["Novo Lead", "Qualificação", "Reunião", "Follow-ups", "Pagos", "Nutrição", "Finalizados"];
+const SAVE_VISUAL_TIMEOUT_MS = 20000;
+const SAVE_HARD_TIMEOUT_MS = 30000;
+const SAVE_EMERGENCY_TIMEOUT_MS = 45000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timerId = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, timeoutMs);
+
+    promise
+      .then((value) => resolve(value))
+      .catch((error) => reject(error))
+      .finally(() => window.clearTimeout(timerId));
+  });
+}
 
 export default function LeadList() {
   const location = useLocation();
@@ -55,6 +87,7 @@ export default function LeadList() {
   const [form, setForm] = useState<LeadPayload>(leadVazio());
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [salvamentoDemorado, setSalvamentoDemorado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   async function carregarDados() {
@@ -96,10 +129,10 @@ export default function LeadList() {
 
   const leadsFiltrados = leads.filter((lead) => {
     const matchNome = filtroNome ? lead.nome.toLowerCase().includes(filtroNome.toLowerCase()) : true;
-    const matchEmail = filtroEmail ? lead.email.toLowerCase().includes(filtroEmail.toLowerCase()) : true;
-    const matchWhatsapp = filtroWhatsapp ? lead.whatsapp.includes(filtroWhatsapp) : true;
+    const matchEmail = filtroEmail ? textoSeguro(lead.email).toLowerCase().includes(filtroEmail.toLowerCase()) : true;
+    const matchWhatsapp = filtroWhatsapp ? textoSeguro(lead.whatsapp).includes(filtroWhatsapp) : true;
     const matchStatus = filtroStatus === "Todos" || lead.status === filtroStatus;
-    const matchAtendente = filtroAtendente === "Todos" || lead.atendente === filtroAtendente;
+    const matchAtendente = filtroAtendente === "Todos" || textoSeguro(lead.atendente) === filtroAtendente;
     return matchNome && matchEmail && matchWhatsapp && matchStatus && matchAtendente;
   });
 
@@ -135,7 +168,7 @@ export default function LeadList() {
 
   function abrirEdicao(lead: Lead) {
     setEditando(lead);
-    setForm({ ...lead });
+    setForm(leadParaFormulario(lead));
     setModalAberto(true);
   }
 
@@ -146,33 +179,95 @@ export default function LeadList() {
 
   async function salvar() {
     if (!form.nome.trim()) return;
+    const startedAt = Date.now();
+    console.log(`[LeadList] Iniciando salvamento (${editando ? "edicao" : "criacao"})`);
     setSalvando(true);
+    setSalvamentoDemorado(false);
     setErro(null);
-
-    const payload: LeadPayload = {
-      ...form,
-      nome: form.nome.trim(),
-      email: form.email.trim(),
-      whatsapp: form.whatsapp.trim(),
-      atendente: form.atendente.trim(),
-      criadoEm: form.criadoEm || new Date().toISOString().split("T")[0],
-      viagens: Math.max(0, Number(form.viagens || 0)),
-    };
+    let concluded = false;
+    const visualTimeoutId = window.setTimeout(() => {
+      setSalvamentoDemorado(true);
+    }, SAVE_VISUAL_TIMEOUT_MS);
+    const heartbeatIntervalId = window.setInterval(() => {
+      console.warn('[LeadList] Salvamento ainda em andamento', {
+        modo: editando ? 'edicao' : 'criacao',
+        leadId: editando?.id,
+        elapsedMs: Date.now() - startedAt,
+      });
+    }, 5000);
+    const emergencyTimeoutId = window.setTimeout(() => {
+      if (concluded) return;
+      console.error('[LeadList] Timeout de emergencia no salvamento', {
+        modo: editando ? 'edicao' : 'criacao',
+        leadId: editando?.id,
+        elapsedMs: Date.now() - startedAt,
+      });
+      setErro(`Timeout de emergência após ${SAVE_EMERGENCY_TIMEOUT_MS / 1000}s. Abra o console e verifique logs [LeadList] e [leadsApi].`);
+      setSalvando(false);
+      setSalvamentoDemorado(false);
+    }, SAVE_EMERGENCY_TIMEOUT_MS);
 
     try {
+      const payload: LeadPayload = {
+        nome: textoSeguro(form.nome).trim(),
+        email: textoSeguro(form.email).trim(),
+        whatsapp: textoSeguro(form.whatsapp).trim(),
+        status: form.status,
+        statusCrm: form.statusCrm,
+        viagens: Math.max(0, Number(form.viagens || 0)),
+        criadoEm: form.criadoEm || new Date().toISOString().split("T")[0],
+        atendente: textoSeguro(form.atendente).trim(),
+      };
+
+      console.info('[LeadList] Fluxo de salvar lead', {
+        modo: editando ? 'edicao' : 'criacao',
+        leadId: editando?.id,
+        apiBase: API_CONFIG.apiBase,
+        payload,
+      });
+
       if (editando) {
-        const atualizado = await atualizarLead(editando.id, payload);
+        const atualizado = await withTimeout(
+          atualizarLead(editando.id, payload),
+          SAVE_HARD_TIMEOUT_MS,
+          `Timeout ao salvar lead (>${SAVE_HARD_TIMEOUT_MS / 1000}s). Verifique backend/API URL.`,
+        );
         setLeads((prev) => prev.map((lead) => (lead.id === editando.id ? atualizado : lead)));
+        toast.success("Lead salvo com sucesso.");
       } else {
-        const criado = await criarLead(payload);
+        const criado = await withTimeout(
+          criarLead(payload),
+          SAVE_HARD_TIMEOUT_MS,
+          `Timeout ao criar lead (>${SAVE_HARD_TIMEOUT_MS / 1000}s). Verifique backend/API URL.`,
+        );
         setLeads((prev) => [criado, ...prev]);
+        toast.success("Lead criado com sucesso.");
       }
 
+      console.log(`[LeadList] Salvamento concluido em ${Date.now() - startedAt}ms`);
       fecharModal();
     } catch (error) {
-      setErro(error instanceof Error ? error.message : "Erro ao salvar lead.");
+      console.warn(`[LeadList] Erro ao salvar apos ${Date.now() - startedAt}ms`, error);
+      console.error('[LeadList] Contexto da tentativa de salvamento', {
+        modo: editando ? 'edicao' : 'criacao',
+        leadId: editando?.id,
+        elapsedMs: Date.now() - startedAt,
+        form,
+      });
+      if (error instanceof LeadsApiError) {
+        const { requestId, status, url } = error.details;
+        console.error('[LeadList] Detalhes da falha de API', error.details);
+        setErro(`${error.message} (requestId: ${requestId}${status ? `, status: ${status}` : ''}, url: ${url})`);
+      } else {
+        setErro(error instanceof Error ? error.message : "Erro ao salvar lead.");
+      }
     } finally {
+      concluded = true;
+      window.clearTimeout(visualTimeoutId);
+      window.clearTimeout(emergencyTimeoutId);
+      window.clearInterval(heartbeatIntervalId);
       setSalvando(false);
+      setSalvamentoDemorado(false);
     }
   }
 
@@ -377,7 +472,7 @@ export default function LeadList() {
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" onClick={fecharModal} disabled={salvando} className="w-full sm:w-auto">Cancelar</Button>
               <Button onClick={salvar} disabled={salvando || !form.nome.trim()} className="w-full bg-blue-600 text-white hover:bg-blue-700 sm:w-auto">
-                {salvando ? "Salvando..." : editando ? "Salvar Alterações" : "Criar Lead"}
+                {salvando ? (salvamentoDemorado ? "Ainda salvando..." : "Salvando...") : editando ? "Salvar Alterações" : "Criar Lead"}
               </Button>
             </div>
           </div>

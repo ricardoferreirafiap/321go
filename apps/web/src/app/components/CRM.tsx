@@ -6,6 +6,7 @@ import { Label } from "./ui/label";
 import { Input } from "./ui/input";
 import { Button } from "./ui/button";
 import { toast } from "sonner";
+import { API_CONFIG } from "../data/apiConfig";
 import {
   atualizarLead,
   listarLeads,
@@ -219,6 +220,22 @@ function Column({
 
 const allStatus: StatusLead[] = ["Novo", "Em Contato", "Qualificado", "Perdido", "Vendido"];
 const allCrmStatus: StatusCrm[] = ["Novo Lead", "Qualificação", "Reunião", "Follow-ups", "Pagos", "Nutrição", "Finalizados"];
+const SAVE_VISUAL_TIMEOUT_MS = 20000;
+const SAVE_HARD_TIMEOUT_MS = 30000;
+const SAVE_EMERGENCY_TIMEOUT_MS = 45000;
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, timeoutMessage: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timerId = window.setTimeout(() => {
+      reject(new Error(timeoutMessage));
+    }, timeoutMs);
+
+    promise
+      .then((value) => resolve(value))
+      .catch((error) => reject(error))
+      .finally(() => window.clearTimeout(timerId));
+  });
+}
 
 export default function CRM() {
   const [modalAberto, setModalAberto] = useState(false);
@@ -229,6 +246,7 @@ export default function CRM() {
   const [funcionariosAtivos, setFuncionariosAtivos] = useState<Funcionario[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [salvamentoDemorado, setSalvamentoDemorado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -282,17 +300,63 @@ export default function CRM() {
 
   async function salvarEdicao(form: LeadPayload) {
     if (!editando) return;
+    const startedAt = Date.now();
+    console.info(`[CRM] Iniciando salvamento de lead ${editando.id}`);
     setSalvando(true);
+    setSalvamentoDemorado(false);
+    let concluded = false;
+    const visualTimeoutId = window.setTimeout(() => {
+      setSalvamentoDemorado(true);
+    }, SAVE_VISUAL_TIMEOUT_MS);
+    const heartbeatIntervalId = window.setInterval(() => {
+      console.warn('[CRM] Salvamento ainda em andamento', {
+        leadId: editando.id,
+        elapsedMs: Date.now() - startedAt,
+      });
+    }, 5000);
+    const emergencyTimeoutId = window.setTimeout(() => {
+      if (concluded) return;
+      console.error('[CRM] Timeout de emergencia no salvamento', {
+        leadId: editando.id,
+        elapsedMs: Date.now() - startedAt,
+      });
+      toast.error(`Timeout de emergência após ${SAVE_EMERGENCY_TIMEOUT_MS / 1000}s. Verifique logs [CRM] e [leadsApi] no console.`);
+      setSalvando(false);
+      setSalvamentoDemorado(false);
+    }, SAVE_EMERGENCY_TIMEOUT_MS);
+
+    console.info('[CRM] Fluxo de salvar lead', {
+      modo: 'edicao',
+      leadId: editando.id,
+      apiBase: API_CONFIG.apiBase,
+      payload: form,
+    });
 
     try {
-      const atualizado = await atualizarLead(editando.id, form);
+      const atualizado = await withTimeout(
+        atualizarLead(editando.id, form),
+        SAVE_HARD_TIMEOUT_MS,
+        `Timeout ao salvar lead no CRM (>${SAVE_HARD_TIMEOUT_MS / 1000}s). Verifique backend/API URL.`,
+      );
       setLeads((prev) => prev.map((lead) => (lead.id === atualizado.id ? atualizado : lead)));
+      console.info(`[CRM] Lead ${atualizado.id} salvo em ${Date.now() - startedAt}ms`);
       toast.success("Lead atualizado com sucesso.");
       fecharModal();
     } catch (error) {
+      console.error(`[CRM] Erro ao salvar lead ${editando.id} apos ${Date.now() - startedAt}ms`, error);
+      console.error('[CRM] Contexto da tentativa de salvamento', {
+        leadId: editando.id,
+        elapsedMs: Date.now() - startedAt,
+        payload: form,
+      });
       toast.error(error instanceof Error ? error.message : "Erro ao salvar edição do lead.");
     } finally {
+      concluded = true;
+      window.clearTimeout(visualTimeoutId);
+      window.clearTimeout(emergencyTimeoutId);
+      window.clearInterval(heartbeatIntervalId);
       setSalvando(false);
+      setSalvamentoDemorado(false);
     }
   }
 
@@ -386,6 +450,7 @@ export default function CRM() {
           lead={editando}
           atendentesDisponiveis={atendentesDisponiveis}
           salvando={salvando}
+          salvamentoDemorado={salvamentoDemorado}
           onClose={fecharModal}
           onSave={salvarEdicao}
         />
@@ -398,11 +463,12 @@ interface EditModalProps {
   lead: Lead;
   atendentesDisponiveis: string[];
   salvando: boolean;
+  salvamentoDemorado: boolean;
   onClose: () => void;
   onSave: (form: LeadPayload) => Promise<void>;
 }
 
-function EditModal({ lead, atendentesDisponiveis, salvando, onClose, onSave }: EditModalProps) {
+function EditModal({ lead, atendentesDisponiveis, salvando, salvamentoDemorado, onClose, onSave }: EditModalProps) {
   const [form, setForm] = useState<LeadPayload>({
     nome: lead.nome,
     email: lead.email,
@@ -499,7 +565,7 @@ function EditModal({ lead, atendentesDisponiveis, salvando, onClose, onSave }: E
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onClose} disabled={salvando} className="w-full sm:w-auto">Cancelar</Button>
           <Button onClick={handleSave} disabled={salvando || !form.nome.trim()} className="w-full bg-blue-600 text-white hover:bg-blue-700 sm:w-auto">
-            {salvando ? "Salvando..." : "Salvar Alterações"}
+            {salvando ? (salvamentoDemorado ? "Ainda salvando..." : "Salvando...") : "Salvar Alterações"}
           </Button>
         </div>
       </div>

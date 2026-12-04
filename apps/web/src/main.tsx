@@ -7,8 +7,18 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      void navigator.serviceWorker.register("/service-worker.js");
-      void navigator.storage?.persist?.();
+        if (import.meta.env.PROD) {
+          void navigator.serviceWorker.register("/service-worker.js");
+          void navigator.storage?.persist?.();
+          return;
+        }
+
+        // Avoid stale cached bundles while developing locally.
+        void navigator.serviceWorker.getRegistrations().then((registrations) => {
+          registrations.forEach((registration) => {
+            void registration.unregister();
+          });
+        });
     });
   }
   

@@ -3,6 +3,7 @@ import { CreateLeadDto } from './dto/create-lead.dto';
 import { UpdateLeadDto } from './dto/update-lead.dto';
 export declare class LeadsRepository {
     private readonly prisma;
+    private readonly logger;
     constructor(prisma: PrismaService);
     findAll(): import(".prisma/client").Prisma.PrismaPromise<{
         id: bigint;
@@ -40,7 +41,7 @@ export declare class LeadsRepository {
         viagens: number;
         atendente: string | null;
     }, never, import("@prisma/client/runtime/client").DefaultArgs, import(".prisma/client").Prisma.PrismaClientOptions>;
-    update(id: number, dto: UpdateLeadDto): import(".prisma/client").Prisma.Prisma__LeadClient<{
+    update(id: number, dto: UpdateLeadDto, requestId?: string): Promise<{
         id: bigint;
         criadoEm: Date;
         atualizadoEm: Date;
@@ -51,7 +52,7 @@ export declare class LeadsRepository {
         statusCrm: string;
         viagens: number;
         atendente: string | null;
-    }, never, import("@prisma/client/runtime/client").DefaultArgs, import(".prisma/client").Prisma.PrismaClientOptions>;
+    }>;
     remove(id: number): import(".prisma/client").Prisma.Prisma__LeadClient<{
         id: bigint;
         criadoEm: Date;

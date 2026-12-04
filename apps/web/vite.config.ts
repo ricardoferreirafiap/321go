@@ -51,7 +51,7 @@ function figmaAssetResolver() {
   }
 }
 
-const apiProxyTarget = (process.env.VITE_API_URL || 'http://localhost:3001')
+const apiProxyTarget = (process.env.VITE_DEV_BACKEND_URL || 'http://localhost:3001')
   .trim()
   .replace(/\/+$/g, '')
   .replace(/\/api$/i, '')

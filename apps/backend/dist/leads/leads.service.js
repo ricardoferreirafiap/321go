@@ -8,13 +8,15 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var LeadsService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.LeadsService = void 0;
 const common_1 = require("@nestjs/common");
 const client_1 = require("@prisma/client");
 const leads_repository_1 = require("./leads.repository");
-let LeadsService = class LeadsService {
+let LeadsService = LeadsService_1 = class LeadsService {
     leadsRepository;
+    logger = new common_1.Logger(LeadsService_1.name);
     constructor(leadsRepository) {
         this.leadsRepository = leadsRepository;
     }
@@ -31,6 +33,9 @@ let LeadsService = class LeadsService {
     isSchemaDriftError(error) {
         return (error instanceof client_1.Prisma.PrismaClientKnownRequestError &&
             (error.code === 'P2021' || error.code === 'P2022'));
+    }
+    isRecordNotFoundError(error) {
+        return error instanceof client_1.Prisma.PrismaClientKnownRequestError && error.code === 'P2025';
     }
     toResponse(row) {
         return {
@@ -69,13 +74,22 @@ let LeadsService = class LeadsService {
         const item = await this.leadsRepository.create(dto);
         return this.toResponse(item);
     }
-    async update(id, dto) {
-        const existing = await this.leadsRepository.findOne(id);
-        if (!existing) {
-            throw new common_1.NotFoundException('Lead não encontrado');
+    async update(id, dto, requestId) {
+        const startedAt = Date.now();
+        const requestContext = requestId ? `requestId: ${requestId}, ` : '';
+        try {
+            const item = await this.leadsRepository.update(id, dto, requestId);
+            this.logger.log(`${requestContext}Lead ${id} atualizado em ${Date.now() - startedAt}ms`);
+            return this.toResponse(item);
         }
-        const item = await this.leadsRepository.update(id, dto);
-        return this.toResponse(item);
+        catch (error) {
+            if (this.isRecordNotFoundError(error)) {
+                throw new common_1.NotFoundException('Lead não encontrado');
+            }
+            const trace = error instanceof Error ? error.stack : undefined;
+            this.logger.error(`${requestContext}Erro ao atualizar lead ${id} após ${Date.now() - startedAt}ms`, trace);
+            throw error;
+        }
     }
     async remove(id) {
         const existing = await this.leadsRepository.findOne(id);
@@ -87,7 +101,7 @@ let LeadsService = class LeadsService {
     }
 };
 exports.LeadsService = LeadsService;
-exports.LeadsService = LeadsService = __decorate([
+exports.LeadsService = LeadsService = LeadsService_1 = __decorate([
     (0, common_1.Injectable)(),
     __metadata("design:paramtypes", [leads_repository_1.LeadsRepository])
 ], LeadsService);

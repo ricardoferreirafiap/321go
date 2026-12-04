@@ -24,6 +24,7 @@ export type FuncionarioPayload = Omit<Funcionario, 'id' | 'initials'>;
 
 const API_BASE_URL = API_CONFIG.apiBase;
 const LIST_CACHE_TTL_MS = 5 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 30000;
 
 function logApiFailure(context: string, details: Record<string, unknown>) {
   console.error(`[API_FAILURE] ${context}`, details);
@@ -56,8 +57,10 @@ function invalidateListCache() {
 }
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
-  let response: Response;
   const url = `${API_BASE_URL}${path}`;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  let response: Response;
 
   try {
     response = await fetch(url, {
@@ -65,12 +68,21 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
         'Content-Type': 'application/json',
         ...(options?.headers || {}),
       },
+      signal: controller.signal,
       ...options,
     });
   } catch (error) {
+    window.clearTimeout(timeoutId);
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      logApiFailure('timeout', buildApiFailureDetails('funcionarios timeout', url, options, error));
+      throw new Error(`A requisição excedeu ${REQUEST_TIMEOUT_MS / 1000}s. URL: ${url}. Detalhes no console.`);
+    }
+
     logApiFailure('fetch failed', buildApiFailureDetails('funcionarios request', url, options, error));
     throw new Error(`Não foi possível conectar ao backend. URL: ${url}. Verifique se o servidor está rodando e se a URL da API está correta. Detalhes no console.`);
   }
+
+  window.clearTimeout(timeoutId);
 
   const contentType = response.headers.get('content-type') || '';
   const responseText = await response.text();
@@ -157,6 +169,10 @@ export async function removerFuncionario(id: number) {
 export function loginFuncionario(email: string, password: string) {
   return (async () => {
     const url = `${API_BASE_URL}/auth/funcionarios/login`;
+    const requestBody = JSON.stringify({ email, password });
+    const requestOptions: RequestInit = { method: 'POST', body: requestBody };
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response: Response;
 
     try {
@@ -165,12 +181,21 @@ export function loginFuncionario(email: string, password: string) {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ email, password }),
+        body: requestBody,
+        signal: controller.signal,
       });
     } catch (error) {
-      logApiFailure('login fetch failed', buildApiFailureDetails('funcionarios login request', url, { method: 'POST', body: JSON.stringify({ email, password }) }, error));
+      window.clearTimeout(timeoutId);
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        logApiFailure('login timeout', buildApiFailureDetails('funcionarios login timeout', url, requestOptions, error));
+        throw new Error(`A requisição de login excedeu ${REQUEST_TIMEOUT_MS / 1000}s. URL: ${url}. Detalhes no console.`);
+      }
+
+      logApiFailure('login fetch failed', buildApiFailureDetails('funcionarios login request', url, requestOptions, error));
       throw new Error(`Não foi possível conectar ao backend. URL: ${url}. Verifique se o servidor está rodando e se a URL da API está correta. Detalhes no console.`);
     }
+
+    window.clearTimeout(timeoutId);
 
     const contentType = response.headers.get('content-type') || '';
     const responseText = await response.text();
@@ -192,7 +217,7 @@ export function loginFuncionario(email: string, password: string) {
 
     if (!response.ok) {
       if (isLikelyHtml) {
-        logApiFailure('login html response', buildApiFailureDetails('funcionarios login html response', url, { method: 'POST' }, undefined, response, responseText));
+        logApiFailure('login html response', buildApiFailureDetails('funcionarios login html response', url, requestOptions, undefined, response, responseText));
         throw new Error('A rota da API retornou HTML. Verifique a configuração do backend de autenticação.');
       }
 
@@ -202,12 +227,12 @@ export function loginFuncionario(email: string, password: string) {
           ? apiPayload.message
           : undefined;
 
-      logApiFailure('login non-ok response', buildApiFailureDetails('funcionarios login non-ok response', url, { method: 'POST' }, undefined, response, responseText));
+      logApiFailure('login non-ok response', buildApiFailureDetails('funcionarios login non-ok response', url, requestOptions, undefined, response, responseText));
       throw new Error(apiMessage || apiPayload?.error || `Erro ao comunicar com o servidor (${response.status}).`);
     }
 
     if (isLikelyHtml || !contentType.includes('application/json')) {
-      logApiFailure('login invalid json response', buildApiFailureDetails('funcionarios login invalid json response', url, { method: 'POST' }, undefined, response, responseText));
+      logApiFailure('login invalid json response', buildApiFailureDetails('funcionarios login invalid json response', url, requestOptions, undefined, response, responseText));
       throw new Error('Resposta inválida da API: esperado JSON. Verifique a configuração de deploy do backend.');
     }
 

@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
+  Logger,
   Param,
   ParseIntPipe,
   Post,
@@ -14,6 +16,8 @@ import { UpdateLeadDto } from './dto/update-lead.dto';
 
 @Controller('leads')
 export class LeadsController {
+  private readonly logger = new Logger(LeadsController.name);
+
   constructor(private readonly leadsService: LeadsService) {}
 
   @Get()
@@ -32,8 +36,13 @@ export class LeadsController {
   }
 
   @Put(':id')
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateLeadDto) {
-    return this.leadsService.update(id, dto);
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateLeadDto,
+    @Headers('x-request-id') requestId?: string,
+  ) {
+    this.logger.log(`Recebido PUT /api/leads/${id}${requestId ? ` (requestId: ${requestId})` : ''}`);
+    return this.leadsService.update(id, dto, requestId);
   }
 
   @Delete(':id')

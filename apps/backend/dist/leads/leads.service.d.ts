@@ -15,14 +15,16 @@ export type LeadResponseDto = {
 };
 export declare class LeadsService {
     private readonly leadsRepository;
+    private readonly logger;
     constructor(leadsRepository: LeadsRepository);
     private formatDate;
     private isSchemaDriftError;
+    private isRecordNotFoundError;
     private toResponse;
     findAll(): Promise<LeadResponseDto[]>;
     findOne(id: number): Promise<LeadResponseDto>;
     create(dto: CreateLeadDto): Promise<LeadResponseDto>;
-    update(id: number, dto: UpdateLeadDto): Promise<LeadResponseDto>;
+    update(id: number, dto: UpdateLeadDto, requestId?: string): Promise<LeadResponseDto>;
     remove(id: number): Promise<{
         deleted: boolean;
         id: number;
