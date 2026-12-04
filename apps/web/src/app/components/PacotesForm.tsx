@@ -288,6 +288,7 @@ const aeroportosPadrao = [
   { value: "Cuiabá (CGB)", label: "CGB — Cuiabá" },
   { value: "Foz do Iguaçu (IGU)", label: "IGU — Foz do Iguaçu" },
   { value: "João Pessoa (JPA)", label: "JPA — João Pessoa" },
+  { value: "Porto Seguro (BPS)", label: "BPS — Porto Seguro" },
   { value: "São Luís (SLZ)", label: "SLZ — São Luís" },
   { value: "Teresina (THE)", label: "THE — Teresina" },
   { value: "Miami (MIA)", label: "MIA — Miami" },
@@ -312,9 +313,22 @@ const aeroportosPadrao = [
   { value: "Santiago (SCL)", label: "SCL — Santiago" },
 ];
 
+const normalizarLabelAeroporto = ({ value, label }: { value: string; label: string }) => {
+  const [codigo, descricao] = label.split(" — ");
+  if (!descricao) return { value, label };
+  return { value, label: `${descricao} (${codigo})` };
+};
+
+const ordenarAeroportos = (opcoes: { value: string; label: string }[]) =>
+  [...opcoes]
+    .map(normalizarLabelAeroporto)
+    .sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" }));
+
 function obterOpcoesAeroporto(valorAtual?: string): { value: string; label: string }[] {
-  if (!valorAtual || aeroportosPadrao.some(({ value }) => value === valorAtual)) return aeroportosPadrao;
-  return [...aeroportosPadrao, { value: valorAtual, label: valorAtual }];
+  if (!valorAtual || aeroportosPadrao.some(({ value }) => value === valorAtual)) {
+    return ordenarAeroportos(aeroportosPadrao);
+  }
+  return ordenarAeroportos([...aeroportosPadrao, { value: valorAtual, label: valorAtual }]);
 }
 
 const pacoteVazio: Omit<Pacote, "id"> = {
