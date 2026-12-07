@@ -247,7 +247,7 @@ export default function Financeiro() {
       setTipo(lancamentoExistente.tipo);
       setDescricao(lancamentoExistente.descricao);
       setValor(new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(lancamentoExistente.valor));
-      setData(lancamentoExistente.data);
+      setData(obterDataLancamentoOrcamento(orc) || lancamentoExistente.data);
       setOrcamentoId(lancamentoExistente.orcamentoId);
       setOrcamentoBusca(`${orc.numero} - ${orc.cliente}`);
       setOrcamentoIdOriginalEdicao(lancamentoExistente.orcamentoId);
@@ -277,7 +277,7 @@ export default function Financeiro() {
       setTipo("receita");
       setDescricao(`Receita do orçamento #${orc.numero} - ${orc.cliente}`);
       setValor(new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(totalOrcamento));
-      setData(orc.dataCriacao || new Date().toISOString().slice(0, 10));
+      setData(obterDataLancamentoOrcamento(orc) || orc.dataCriacao || new Date().toISOString().slice(0, 10));
       setOrcamentoId(orc.id);
       setOrcamentoBusca(`${orc.numero} - ${orc.cliente}`);
       setOrcamentoIdOriginalEdicao(null);
@@ -376,12 +376,40 @@ export default function Financeiro() {
                 : filtroResumo === "comissao"
                   ? item.tipo === "receita" && (item.comissaoValor ?? 0) > 0
                   : item.tipo === "despesa" || (item.tipo === "receita" && (item.comissaoValor ?? 0) > 0);
+        const orcamentoItem = item.tipo === "receita" && item.orcamentoId
+          ? todosOrcamentos.find((orcamento) => orcamento.id === item.orcamentoId)
+          : undefined;
+        const dataEfetivaItem = item.tipo === "receita" && orcamentoItem
+          ? obterDataLancamentoOrcamento(orcamentoItem) || item.data
+          : item.data;
         const matchesTexto = !busca || textoItem.includes(busca);
-        const matchesDataInicial = !de || item.data >= de;
-        const matchesDataFinal = !ate || item.data <= ate;
+        const matchesDataInicial = !de || dataEfetivaItem >= de;
+        const matchesDataFinal = !ate || dataEfetivaItem <= ate;
         return matchesTipo && matchesResumo && matchesTexto && matchesDataInicial && matchesDataFinal;
       })
       .sort((a, b) => {
+        // Ordem crescente pela data efetiva: Trecho de Ida para receitas de orçamento
+        const orcamentoA = a.tipo === "receita" && a.orcamentoId
+          ? todosOrcamentos.find((orcamento) => orcamento.id === a.orcamentoId)
+          : undefined;
+        const orcamentoB = b.tipo === "receita" && b.orcamentoId
+          ? todosOrcamentos.find((orcamento) => orcamento.id === b.orcamentoId)
+          : undefined;
+        const dataEfetivaA = a.tipo === "receita" && orcamentoA
+          ? obterDataLancamentoOrcamento(orcamentoA) || a.data
+          : a.data;
+        const dataEfetivaB = b.tipo === "receita" && orcamentoB
+          ? obterDataLancamentoOrcamento(orcamentoB) || b.data
+          : b.data;
+
+        const mesAnoA = dataEfetivaA.slice(0, 7);
+        const mesAnoB = dataEfetivaB.slice(0, 7);
+        const comparacaoMesAno = mesAnoA.localeCompare(mesAnoB, "pt-BR");
+        if (comparacaoMesAno !== 0) return comparacaoMesAno;
+
+        const comparacaoData = dataEfetivaA.localeCompare(dataEfetivaB, "pt-BR");
+        if (comparacaoData !== 0) return comparacaoData;
+
         const nomeClienteA = obterNomeClienteOrdenacao(a);
         const nomeClienteB = obterNomeClienteOrdenacao(b);
 
@@ -391,12 +419,9 @@ export default function Financeiro() {
         const comparacaoCliente = nomeClienteA.localeCompare(nomeClienteB, "pt-BR", { sensitivity: "base" });
         if (comparacaoCliente !== 0) return comparacaoCliente;
 
-        const comparacaoDescricao = a.descricao.localeCompare(b.descricao, "pt-BR", { sensitivity: "base" });
-        if (comparacaoDescricao !== 0) return comparacaoDescricao;
-
-        return new Date(b.data).getTime() - new Date(a.data).getTime();
+        return a.descricao.localeCompare(b.descricao, "pt-BR", { sensitivity: "base" });
       });
-  }, [lancamentos, filtroTipo, filtroResumo, filtroTexto, periodoParaDatas]);
+  }, [lancamentos, todosOrcamentos, filtroTipo, filtroResumo, filtroTexto, periodoParaDatas]);
 
   const totaisFiltrados = useMemo(() => {
     const receitas = transacoesFiltradas
@@ -509,7 +534,7 @@ export default function Financeiro() {
     setValor(novoValor);
     setPercentualComissao(comissaoSincronizada.percentualComissao);
     setValorComissao(comissaoSincronizada.valorComissao);
-    setData(encontrado.dataCriacao || new Date().toISOString().slice(0, 10));
+    setData(obterDataLancamentoOrcamento(encontrado) || encontrado.dataCriacao || new Date().toISOString().slice(0, 10));
   }
 
   function onChangeTipo(novoTipo: TipoLancamento) {
@@ -546,7 +571,12 @@ export default function Financeiro() {
     setOrigemComissao(
       lancamento.comissaoPercentual !== null ? "percentual" : lancamento.comissaoValor !== null ? "valor" : null
     );
-    setData(lancamento.data);
+    if (lancamento.tipo === "receita" && lancamento.orcamentoId) {
+      const orcamentoLancamento = todosOrcamentos.find((orcamento) => orcamento.id === lancamento.orcamentoId);
+      setData(orcamentoLancamento ? obterDataLancamentoOrcamento(orcamentoLancamento) || lancamento.data : lancamento.data);
+    } else {
+      setData(lancamento.data);
+    }
     setEditandoOculto(lancamento.oculto);
     setOrcamentoPago(lancamento.orcamentoPago);
     setFormaPagamento(lancamento.formaPagamento || "");
@@ -709,6 +739,21 @@ export default function Financeiro() {
       ? todosOrcamentos.find((orcamento) => String(orcamento.numero) === String(transaction.orcamentoNumero))
       : undefined;
     return (porNumero?.destino ?? "").trim();
+  }
+
+  function obterDataTrechoIda(orcamento: Orcamento | null | undefined) {
+    if (!orcamento) return "";
+
+    const datas = (orcamento.pacotes || [])
+      .map((pacote: any) => String(pacote?.dataIda || "").trim())
+      .filter((data: string) => /^\d{4}-\d{2}-\d{2}$/.test(data))
+      .sort((a: string, b: string) => a.localeCompare(b));
+
+    return datas[0] || "";
+  }
+
+  function obterDataLancamentoOrcamento(orcamento: Orcamento | null | undefined) {
+    return obterDataTrechoIda(orcamento) || orcamento?.dataCriacao || "";
   }
 
   async function salvarLancamento() {
@@ -989,6 +1034,12 @@ export default function Financeiro() {
                       {transacoesFiltradas.map((transaction) => {
                         const positivo = transaction.tipo === "receita";
                         const destino = obterDestinoLancamento(transaction);
+                        const orcamentoTransaction = transaction.tipo === "receita" && transaction.orcamentoId
+                          ? todosOrcamentos.find((orcamento) => orcamento.id === transaction.orcamentoId)
+                          : undefined;
+                        const dataEfetivaTransaction = transaction.tipo === "receita" && orcamentoTransaction
+                          ? obterDataLancamentoOrcamento(orcamentoTransaction) || transaction.data
+                          : transaction.data;
                         return (
                           <tr key={transaction.id} className={`border-b last:border-b-0 ${transaction.oculto ? "opacity-50" : ""}`}>
                             <td className="py-3 pr-4">
@@ -1001,7 +1052,7 @@ export default function Financeiro() {
                                 </p>
                               )}
                             </td>
-                            <td className="py-3 pr-4 text-gray-600 whitespace-nowrap">{formatarMesAno(transaction.data)}</td>
+                            <td className="py-3 pr-4 text-gray-600 whitespace-nowrap">{formatarMesAno(dataEfetivaTransaction)}</td>
                             <td className={`py-3 pr-4 text-right font-semibold whitespace-nowrap ${positivo ? "text-green-600" : "text-red-600"}`}>
                               {positivo ? "+ " : "- "}{formatarMoeda(transaction.valor)}
                             </td>
@@ -1048,6 +1099,12 @@ export default function Financeiro() {
                   {transacoesFiltradas.map((transaction) => {
                     const positivo = transaction.tipo === "receita";
                     const destino = obterDestinoLancamento(transaction);
+                    const orcamentoTransaction = transaction.tipo === "receita" && transaction.orcamentoId
+                      ? todosOrcamentos.find((orcamento) => orcamento.id === transaction.orcamentoId)
+                      : undefined;
+                    const dataEfetivaTransaction = transaction.tipo === "receita" && orcamentoTransaction
+                      ? obterDataLancamentoOrcamento(orcamentoTransaction) || transaction.data
+                      : transaction.data;
                     return (
                       <div key={transaction.id} className={`rounded-lg border p-3 ${transaction.oculto ? "opacity-50 bg-gray-50" : "bg-white"}`}>
                         <div className="flex items-start justify-between gap-2 mb-1">
@@ -1057,8 +1114,8 @@ export default function Financeiro() {
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500 mb-2">
-                          <span>{formatarData(transaction.data)}</span>
-                          <span>· {formatarMesAno(transaction.data)}</span>
+                          <span>{formatarData(dataEfetivaTransaction)}</span>
+                          <span>· {formatarMesAno(dataEfetivaTransaction)}</span>
                           {transaction.orcamentoNumero && (
                             <span>
                               · {transaction.cliente ? `${transaction.cliente}${destino ? ` - ${destino}` : ""} - ` : destino ? `${destino} - ` : ""}Orç. #{transaction.orcamentoNumero}
