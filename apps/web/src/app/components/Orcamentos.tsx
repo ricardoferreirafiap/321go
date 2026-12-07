@@ -770,6 +770,7 @@ export default function Orcamentos() {
         setLancamentosFinanceiros((prev) => [novo, ...prev]);
       }
 
+        toast.success("Salvo com Sucesso");
       setModalListaLancamentoAberto(false);
     } catch (error) {
       setErroLancamentoLista(error instanceof Error ? error.message : "Erro ao salvar lançamento financeiro.");
@@ -825,7 +826,14 @@ export default function Orcamentos() {
       return;
     }
 
-    abrirLancamentoDaLista(editando);
+    const lancamentoExistente = lancamentosFinanceiros.find((l) => l.orcamentoId === editando.id) ?? null;
+
+    navigate("/financeiro", {
+      state: {
+        novoLancamentoOrcamento: editando,
+        lancamentoExistente,
+      },
+    });
   }
 
   function confirmarAprovadoSemQuitacao() {
