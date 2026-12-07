@@ -1,15 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router";
-import { DollarSign, TrendingUp, TrendingDown, Wallet, Plus, X, Pencil, Eye, EyeOff, ChevronDown, ChevronUp, Search, Copy, CalendarDays } from "lucide-react";
+import { DollarSign, TrendingUp, TrendingDown, Wallet, Plus, X, Pencil, Eye, EyeOff, ChevronDown, ChevronUp, Search, Copy, CalendarDays, CircleCheck } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { toast } from "sonner";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./ui/alert-dialog";
+import {
   atualizarLancamentoFinanceiro,
   criarLancamentoFinanceiro,
   listarLancamentosFinanceiros,
+  removerLancamentoFinanceiro,
   type LancamentoFinanceiro,
   type TipoLancamento,
 } from "../data/financeiroApi";
@@ -177,6 +188,8 @@ export default function Financeiro() {
   const [todosOrcamentos, setTodosOrcamentos] = useState<Orcamento[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const [confirmarExclusaoAberto, setConfirmarExclusaoAberto] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
   const [tipo, setTipo] = useState<TipoLancamento>("receita");
@@ -872,6 +885,25 @@ export default function Financeiro() {
     }
   }
 
+  async function excluirLancamentoEditado() {
+    if (!editandoId) return;
+
+    setConfirmarExclusaoAberto(false);
+    setExcluindo(true);
+    setErro(null);
+
+    try {
+      await removerLancamentoFinanceiro(editandoId);
+      setLancamentos((prev) => prev.filter((item) => item.id !== editandoId));
+      toast.success("Lançamento excluído com sucesso");
+      fecharModal();
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Erro ao excluir lançamento.");
+    } finally {
+      setExcluindo(false);
+    }
+  }
+
   return (
     <div>
       {/* Cabeçalho */}
@@ -1081,7 +1113,7 @@ export default function Financeiro() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-xs text-gray-500 uppercase tracking-wide">
-                        <th className="pb-2 text-left font-medium">Orçamento</th>
+                        <th className="pb-2 text-left font-medium">Or��amento</th>
                         <th className="pb-2 pr-4 text-left font-medium">Mês/Ano</th>
                         <th className="pb-2 text-right font-medium">Valor</th>
                         <th className="pb-2 text-right font-medium">Comissão</th>
@@ -1112,7 +1144,12 @@ export default function Financeiro() {
                             </td>
                             <td className="py-3 pr-4 text-gray-600 whitespace-nowrap">{formatarMesAno(dataEfetivaTransaction)}</td>
                             <td className={`py-3 pr-4 text-right font-semibold whitespace-nowrap ${positivo ? "text-green-600" : "text-red-600"}`}>
-                              {positivo ? "+ " : "- "}{formatarMoeda(transaction.valor)}
+                              <span className="inline-flex items-center justify-end gap-1.5">
+                                <span>{positivo ? "+ " : "- "}{formatarMoeda(transaction.valor)}</span>
+                                {transaction.orcamentoPago && (
+                                  <CircleCheck className="h-4 w-4 text-green-600" aria-label="Quitado" />
+                                )}
+                              </span>
                             </td>
                             <td className="py-3 pr-4 text-right text-gray-700 whitespace-nowrap">
                               {transaction.comissaoValor !== null ? formatarMoeda(transaction.comissaoValor) : <span className="text-gray-300">—</span>}
@@ -1168,7 +1205,12 @@ export default function Financeiro() {
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <div className="flex-1">{renderDescricao(transaction)}</div>
                           <span className={`font-semibold text-sm whitespace-nowrap ${positivo ? "text-green-600" : "text-red-600"}`}>
-                            {positivo ? "+" : "-"}{formatarMoeda(transaction.valor)}
+                            <span className="inline-flex items-center gap-1.5">
+                              <span>{positivo ? "+" : "-"}{formatarMoeda(transaction.valor)}</span>
+                              {transaction.orcamentoPago && (
+                                <CircleCheck className="h-4 w-4 text-green-600" aria-label="Quitado" />
+                              )}
+                            </span>
                           </span>
                         </div>
                         <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500 mb-2">
@@ -1327,15 +1369,46 @@ export default function Financeiro() {
             </div>
 
             {/* Footer fixo */}
-            <div className="px-5 py-4 border-t flex gap-2 shrink-0">
-              <Button variant="outline" onClick={fecharModal} className="flex-1 sm:flex-none h-11 sm:h-9 text-base sm:text-sm">Cancelar</Button>
-              <Button onClick={salvarLancamento} disabled={salvando} className="flex-1 sm:flex-none h-11 sm:h-9 text-base sm:text-sm">
-                {salvando ? "Salvando..." : editandoId ? "Atualizar" : "Salvar"}
+            <div className="px-5 py-4 border-t flex flex-wrap justify-end gap-2 shrink-0">
+              <Button variant="outline" onClick={fecharModal} disabled={excluindo} className="flex-1 sm:flex-none h-11 sm:h-9 text-base sm:text-sm">Cancelar</Button>
+              {editandoId && (
+                <Button
+                  variant="outline"
+                  onClick={() => setConfirmarExclusaoAberto(true)}
+                  disabled={excluindo || salvando}
+                  className="flex-1 sm:flex-none h-11 border-red-200 text-red-600 hover:bg-red-50 hover:text-red-700 sm:h-9 text-base sm:text-sm"
+                >
+                  {excluindo ? "Excluindo..." : "Excluir"}
+                </Button>
+              )}
+              <Button onClick={salvarLancamento} disabled={salvando || excluindo} className="flex-1 sm:flex-none h-11 sm:h-9 text-base sm:text-sm">
+                {salvando ? "Salvando..." : "Salvar"}
               </Button>
             </div>
           </div>
         </div>
       )}
+
+      <AlertDialog open={confirmarExclusaoAberto} onOpenChange={setConfirmarExclusaoAberto}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja realmente excluir este lançamento? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={excluindo}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={excluirLancamentoEditado}
+              disabled={excluindo}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              {excluindo ? "Excluindo..." : "Excluir"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
