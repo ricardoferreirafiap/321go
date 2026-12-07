@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router";
-import { DollarSign, TrendingUp, TrendingDown, Wallet, Plus, X, Pencil, Eye, EyeOff, ChevronDown, ChevronUp, Search, Copy } from "lucide-react";
+import { DollarSign, TrendingUp, TrendingDown, Wallet, Plus, X, Pencil, Eye, EyeOff, ChevronDown, ChevronUp, Search, Copy, CalendarDays } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -308,12 +308,34 @@ export default function Financeiro() {
       .filter((item) => item.tipo === "receita" && !item.oculto && item.comissaoValor !== null)
       .reduce((acc, item) => acc + (item.comissaoValor ?? 0), 0);
 
+    const datasOperacao = lancamentos
+      .filter((item) => !item.oculto && /^\d{4}-\d{2}-\d{2}$/.test(item.data))
+      .map((item) => item.data)
+      .sort();
+    const hoje = new Date();
+    const anoMesAtual = hoje.getFullYear() * 12 + hoje.getMonth();
+    let mesesOperacao = 0;
+    let inicioOperacao = "";
+
+    if (datasOperacao.length > 0) {
+      const dataInicial = datasOperacao[0];
+      const [ano, mes] = dataInicial.slice(0, 7).split("-").map(Number);
+      const anoMesInicial = ano * 12 + (mes - 1);
+
+      if (anoMesInicial <= anoMesAtual) {
+        mesesOperacao = anoMesAtual - anoMesInicial + 1;
+        inicioOperacao = dataInicial.slice(0, 7);
+      }
+    }
+
     return {
       receitas,
       despesas,
       lucro,
       comissao,
       saldo: comissao - despesas,
+      mesesOperacao,
+      inicioOperacao,
     };
   }, [lancamentos]);
 
@@ -472,6 +494,33 @@ export default function Financeiro() {
       subtitle: "comissão - despesas",
       color: "text-purple-600",
       bgColor: "bg-purple-100",
+    },
+    {
+      icon: CalendarDays,
+      title: "Meses de Operação",
+      filtro: null,
+      value: `${resumo.mesesOperacao} ${resumo.mesesOperacao === 1 ? "mês" : "meses"}`,
+      subtitle: resumo.inicioOperacao ? `Desde ${formatarMesAno(resumo.inicioOperacao)}` : "Sem lançamentos registrados",
+      color: "text-amber-600",
+      bgColor: "bg-amber-100",
+    },
+    {
+      icon: TrendingUp,
+      title: "Líquido Mês",
+      filtro: null,
+      value: formatarMoeda(resumo.mesesOperacao > 0 ? resumo.saldo / resumo.mesesOperacao : 0),
+      subtitle: "Saldo ÷ meses de operação",
+      color: "text-cyan-600",
+      bgColor: "bg-cyan-100",
+    },
+    {
+      icon: TrendingUp,
+      title: "%",
+      filtro: null,
+      value: `${resumo.receitas > 0 ? ((resumo.comissao / resumo.receitas) * 100).toFixed(2).replace(".", ",") : "0,00"}%`,
+      subtitle: "Comissão ÷ receitas",
+      color: "text-indigo-600",
+      bgColor: "bg-indigo-100",
     },
   ];
 
@@ -851,10 +900,10 @@ export default function Financeiro() {
           </button>
         </div>
         {!resumoMinimizado && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 xl:grid-cols-7">
             {financialData.map((item) => {
               const Icon = item.icon;
-              const filtroAtivo = filtroResumo === item.filtro;
+              const filtroAtivo = item.filtro !== null && filtroResumo === item.filtro;
               return (
                 <Card
                   key={item.title}
@@ -862,18 +911,22 @@ export default function Financeiro() {
                 >
                   <button
                     type="button"
-                    onClick={() => setFiltroResumo((atual) => (atual === item.filtro ? "todos" : item.filtro))}
-                    className="w-full p-4 text-left"
-                    title={filtroAtivo ? "Remover filtro" : `Filtrar por ${item.title.toLowerCase()}`}
+                    onClick={() => {
+                      if (item.filtro !== null) {
+                        setFiltroResumo((atual) => (atual === item.filtro ? "todos" : item.filtro));
+                      }
+                    }}
+                    className="w-full p-3 text-left sm:p-4"
+                    title={item.filtro === null ? item.title : filtroAtivo ? "Remover filtro" : `Filtrar por ${item.title.toLowerCase()}`}
                   >
-                    <div className="flex items-center gap-2 mb-2">
-                      <div className={`w-8 h-8 rounded-lg ${item.bgColor} flex items-center justify-center shrink-0`}>
-                        <Icon className={`w-4 h-4 ${item.color}`} />
+                    <div className="flex items-center gap-1.5 mb-2 sm:gap-2">
+                      <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg ${item.bgColor} flex items-center justify-center shrink-0`}>
+                        <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${item.color}`} />
                       </div>
-                      <p className="text-xs text-gray-600 font-medium">{item.title}</p>
+                      <p className="text-[11px] sm:text-xs text-gray-600 font-medium leading-tight break-words">{item.title}</p>
                     </div>
-                    <p className="text-lg font-semibold text-gray-900 leading-tight">{item.value}</p>
-                    <p className="mt-1 text-xs text-gray-500">{item.subtitle}</p>
+                    <p className="text-base sm:text-lg font-semibold text-gray-900 leading-tight break-words">{item.value}</p>
+                    <p className="mt-1 text-[10px] sm:text-xs text-gray-500 leading-tight">{item.subtitle}</p>
                   </button>
                 </Card>
               );
@@ -886,9 +939,14 @@ export default function Financeiro() {
               <button
                 key={item.title}
                 type="button"
-                onClick={() => setFiltroResumo((atual) => (atual === item.filtro ? "todos" : item.filtro))}
-                className={`rounded px-2 py-1 text-sm ${filtroResumo === item.filtro ? "bg-blue-100 text-blue-800" : "text-gray-600 hover:bg-gray-100"}`}
+                onClick={() => {
+                  if (item.filtro !== null) {
+                    setFiltroResumo((atual) => (atual === item.filtro ? "todos" : item.filtro));
+                  }
+                }}
+                className={`rounded px-2 py-1 text-sm ${item.filtro !== null && filtroResumo === item.filtro ? "bg-blue-100 text-blue-800" : "text-gray-600 hover:bg-gray-100"}`}
               >
+
                 <span className="font-medium text-gray-800">{item.title}:</span> {item.value}
               </button>
             ))}
