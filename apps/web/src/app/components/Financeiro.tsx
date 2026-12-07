@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useLocation } from "react-router";
-import { DollarSign, TrendingUp, TrendingDown, Wallet, Plus, X, Pencil, Eye, EyeOff, ChevronDown, ChevronUp, Search } from "lucide-react";
+import { DollarSign, TrendingUp, TrendingDown, Wallet, Plus, X, Pencil, Eye, EyeOff, ChevronDown, ChevronUp, Search, Copy } from "lucide-react";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -43,6 +43,21 @@ function formatarData(data: string) {
   if (!data) return "";
   const date = new Date(`${data}T00:00:00`);
   return date.toLocaleDateString("pt-BR");
+}
+
+function formatarMesAno(data: string) {
+  if (!data) return "";
+  const meses = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+  const [ano, mes] = data.split("-");
+  if (ano && mes) {
+    const indiceMes = Number(mes) - 1;
+    if (indiceMes >= 0 && indiceMes < meses.length) {
+      return `${meses[indiceMes]}/${ano}`;
+    }
+  }
+
+  const date = new Date(`${data}T00:00:00`);
+  return `${meses[date.getMonth()]}/${date.getFullYear()}`;
 }
 
 function parseNumeroInput(valor: string) {
@@ -100,6 +115,7 @@ function aplicarMascaraMoeda(texto: string): string {
 }
 
 type OrigemComissao = "percentual" | "valor" | null;
+type FiltroResumo = "todos" | "receitas" | "despesas" | "comissao" | "saldo";
 
 function sincronizarComissaoComValor(
   valorBaseTexto: string,
@@ -185,6 +201,7 @@ export default function Financeiro() {
   // Filtros da tabela de transações
   const [filtroTexto, setFiltroTexto] = useState("");
   const [filtroTipo, setFiltroTipo] = useState<"todos" | "receita" | "despesa">("todos");
+  const [filtroResumo, setFiltroResumo] = useState<FiltroResumo>("todos");
   const [filtroDataDe, setFiltroDataDe] = useState("");
   const [filtroDataAte, setFiltroDataAte] = useState("");
   const [filtroPeriodo, setFiltroPeriodo] = useState<"todos" | "hoje" | "semana" | "mes" | "3meses" | "6meses" | "ano" | "personalizado">("todos");
@@ -349,10 +366,20 @@ export default function Financeiro() {
         const busca = filtroTexto.trim().toLowerCase();
         const textoItem = `${item.descricao} ${item.orcamentoNumero || ""} ${item.cliente || ""}`.toLowerCase();
         const matchesTipo = filtroTipo === "todos" || item.tipo === filtroTipo;
+        const matchesResumo =
+          filtroResumo === "todos"
+            ? true
+            : filtroResumo === "receitas"
+              ? item.tipo === "receita"
+              : filtroResumo === "despesas"
+                ? item.tipo === "despesa"
+                : filtroResumo === "comissao"
+                  ? item.tipo === "receita" && (item.comissaoValor ?? 0) > 0
+                  : item.tipo === "despesa" || (item.tipo === "receita" && (item.comissaoValor ?? 0) > 0);
         const matchesTexto = !busca || textoItem.includes(busca);
         const matchesDataInicial = !de || item.data >= de;
         const matchesDataFinal = !ate || item.data <= ate;
-        return matchesTipo && matchesTexto && matchesDataInicial && matchesDataFinal;
+        return matchesTipo && matchesResumo && matchesTexto && matchesDataInicial && matchesDataFinal;
       })
       .sort((a, b) => {
         const nomeClienteA = obterNomeClienteOrdenacao(a);
@@ -369,7 +396,7 @@ export default function Financeiro() {
 
         return new Date(b.data).getTime() - new Date(a.data).getTime();
       });
-  }, [lancamentos, filtroTipo, filtroTexto, periodoParaDatas]);
+  }, [lancamentos, filtroTipo, filtroResumo, filtroTexto, periodoParaDatas]);
 
   const totaisFiltrados = useMemo(() => {
     const receitas = transacoesFiltradas
@@ -388,6 +415,7 @@ export default function Financeiro() {
     {
       icon: DollarSign,
       title: "Receitas",
+      filtro: "receitas" as const,
       value: formatarMoeda(resumo.receitas),
       subtitle: `${lancamentos.filter((item) => item.tipo === "receita" && !item.oculto).length} lançamento(s)`,
       color: "text-green-600",
@@ -396,6 +424,7 @@ export default function Financeiro() {
     {
       icon: TrendingDown,
       title: "Despesas",
+      filtro: "despesas" as const,
       value: formatarMoeda(resumo.despesas),
       subtitle: `${lancamentos.filter((item) => item.tipo === "despesa" && !item.oculto).length} lançamento(s)`,
       color: "text-red-600",
@@ -404,6 +433,7 @@ export default function Financeiro() {
     {
       icon: TrendingUp,
       title: "Comissão",
+      filtro: "comissao" as const,
       value: formatarMoeda(resumo.comissao),
       subtitle: "Total de comissões",
       color: "text-blue-600",
@@ -412,6 +442,7 @@ export default function Financeiro() {
     {
       icon: Wallet,
       title: "Saldo",
+      filtro: "saldo" as const,
       value: formatarMoeda(resumo.saldo),
       subtitle: "comissão - despesas",
       color: "text-purple-600",
@@ -565,6 +596,16 @@ export default function Financeiro() {
     } catch (error) {
       setErro(error instanceof Error ? error.message : "Erro ao atualizar visibilidade do lançamento.");
     }
+  }
+
+  function duplicarLancamento(lancamento: LancamentoFinanceiro) {
+    // Reutiliza o preenchimento do modo edição, mas força modo criação
+    abrirModalEdicao(lancamento);
+    setEditandoId(null);
+    setEditandoOculto(false);
+    setOrcamentoIdOriginalEdicao(null);
+    setOrcamentoBuscaOriginalEdicao("");
+    setErro(null);
   }
 
   function onChangeValor(novoValor: string) {
@@ -768,16 +809,27 @@ export default function Financeiro() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {financialData.map((item) => {
               const Icon = item.icon;
+              const filtroAtivo = filtroResumo === item.filtro;
               return (
-                <Card key={item.title} className="p-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <div className={`w-8 h-8 rounded-lg ${item.bgColor} flex items-center justify-center shrink-0`}>
-                      <Icon className={`w-4 h-4 ${item.color}`} />
+                <Card
+                  key={item.title}
+                  className={`p-0 overflow-hidden transition-colors ${filtroAtivo ? "ring-2 ring-blue-500 bg-blue-50/40" : "hover:bg-gray-50"}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setFiltroResumo((atual) => (atual === item.filtro ? "todos" : item.filtro))}
+                    className="w-full p-4 text-left"
+                    title={filtroAtivo ? "Remover filtro" : `Filtrar por ${item.title.toLowerCase()}`}
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <div className={`w-8 h-8 rounded-lg ${item.bgColor} flex items-center justify-center shrink-0`}>
+                        <Icon className={`w-4 h-4 ${item.color}`} />
+                      </div>
+                      <p className="text-xs text-gray-600 font-medium">{item.title}</p>
                     </div>
-                    <p className="text-xs text-gray-600 font-medium">{item.title}</p>
-                  </div>
-                  <p className="text-lg font-semibold text-gray-900 leading-tight">{item.value}</p>
-                  <p className="mt-1 text-xs text-gray-500">{item.subtitle}</p>
+                    <p className="text-lg font-semibold text-gray-900 leading-tight">{item.value}</p>
+                    <p className="mt-1 text-xs text-gray-500">{item.subtitle}</p>
+                  </button>
                 </Card>
               );
             })}
@@ -786,9 +838,14 @@ export default function Financeiro() {
         {resumoMinimizado && (
           <div className="flex flex-wrap gap-3">
             {financialData.map((item) => (
-              <span key={item.title} className="text-sm text-gray-600">
+              <button
+                key={item.title}
+                type="button"
+                onClick={() => setFiltroResumo((atual) => (atual === item.filtro ? "todos" : item.filtro))}
+                className={`rounded px-2 py-1 text-sm ${filtroResumo === item.filtro ? "bg-blue-100 text-blue-800" : "text-gray-600 hover:bg-gray-100"}`}
+              >
                 <span className="font-medium text-gray-800">{item.title}:</span> {item.value}
-              </span>
+              </button>
             ))}
           </div>
         )}
@@ -890,11 +947,18 @@ export default function Financeiro() {
             </div>
 
             {/* Contador e limpar filtros */}
-            {(filtroTexto || filtroTipo !== "todos" || filtroPeriodo !== "todos") && (
+            {(filtroTexto || filtroTipo !== "todos" || filtroPeriodo !== "todos" || filtroResumo !== "todos") && (
               <div className="mb-3 flex flex-wrap items-center gap-2 text-sm text-gray-500">
                 <span>{transacoesFiltradas.length} resultado(s)</span>
                 <button
-                  onClick={() => { setFiltroTexto(""); setFiltroTipo("todos"); setFiltroPeriodo("todos"); setFiltroDataDe(""); setFiltroDataAte(""); }}
+                  onClick={() => {
+                    setFiltroTexto("");
+                    setFiltroTipo("todos");
+                    setFiltroResumo("todos");
+                    setFiltroPeriodo("todos");
+                    setFiltroDataDe("");
+                    setFiltroDataAte("");
+                  }}
                   className="text-blue-600 hover:underline"
                 >
                   Limpar filtros
@@ -915,6 +979,7 @@ export default function Financeiro() {
                     <thead>
                       <tr className="border-b text-xs text-gray-500 uppercase tracking-wide">
                         <th className="pb-2 text-left font-medium">Orçamento</th>
+                        <th className="pb-2 pr-4 text-left font-medium">Mês/Ano</th>
                         <th className="pb-2 text-right font-medium">Valor</th>
                         <th className="pb-2 text-right font-medium">Comissão</th>
                         <th className="pb-2 text-right font-medium">Ações</th>
@@ -936,6 +1001,7 @@ export default function Financeiro() {
                                 </p>
                               )}
                             </td>
+                            <td className="py-3 pr-4 text-gray-600 whitespace-nowrap">{formatarMesAno(transaction.data)}</td>
                             <td className={`py-3 pr-4 text-right font-semibold whitespace-nowrap ${positivo ? "text-green-600" : "text-red-600"}`}>
                               {positivo ? "+ " : "- "}{formatarMoeda(transaction.valor)}
                             </td>
@@ -946,6 +1012,9 @@ export default function Financeiro() {
                               <div className="flex items-center justify-end gap-2">
                                 <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => abrirModalEdicao(transaction)} title="Editar">
                                   <Pencil className="h-4 w-4" />
+                                </Button>
+                                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => duplicarLancamento(transaction)} title="Duplicar">
+                                  <Copy className="h-4 w-4" />
                                 </Button>
                                 <Button variant="outline" size="icon" className="h-8 w-8 text-gray-600" onClick={() => alternarOcultarLancamento(transaction)} title={transaction.oculto ? "Reexibir" : "Ocultar"}>
                                   {transaction.oculto ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
@@ -959,6 +1028,7 @@ export default function Financeiro() {
                     <tfoot>
                       <tr className="border-t-2 border-gray-200 bg-gray-50 font-semibold text-sm">
                         <td className="py-3 pr-4 text-gray-700">Total ({transacoesFiltradas.length})</td>
+                        <td />
                         <td className="py-3 pr-4 text-right">
                           <span className="text-green-600">+{formatarMoeda(totaisFiltrados.receitas)}</span>
                           <span className="text-gray-400 mx-1">/</span>
@@ -988,6 +1058,7 @@ export default function Financeiro() {
                         </div>
                         <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-gray-500 mb-2">
                           <span>{formatarData(transaction.data)}</span>
+                          <span>· {formatarMesAno(transaction.data)}</span>
                           {transaction.orcamentoNumero && (
                             <span>
                               · {transaction.cliente ? `${transaction.cliente}${destino ? ` - ${destino}` : ""} - ` : destino ? `${destino} - ` : ""}Orç. #{transaction.orcamentoNumero}
@@ -1006,6 +1077,9 @@ export default function Financeiro() {
                         <div className="flex gap-2">
                           <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={() => abrirModalEdicao(transaction)}>
                             <Pencil className="h-3 w-3 mr-1" /> Editar
+                          </Button>
+                          <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={() => duplicarLancamento(transaction)}>
+                            <Copy className="h-3 w-3 mr-1" /> Duplicar
                           </Button>
                           <Button variant="outline" size="sm" className="flex-1 h-8 text-xs text-gray-600" onClick={() => alternarOcultarLancamento(transaction)}>
                             {transaction.oculto ? <><Eye className="h-3 w-3 mr-1" />Reexibir</> : <><EyeOff className="h-3 w-3 mr-1" />Ocultar</>}
