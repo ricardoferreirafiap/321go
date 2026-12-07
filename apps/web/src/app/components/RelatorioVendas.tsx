@@ -59,8 +59,7 @@ function fimPeriodo(periodo: PeriodoFiltro) {
   if (periodo !== "ano-passado") return null;
 
   const hoje = new Date();
-  const fim = new Date(hoje.getFullYear() - 1, 11, 31, 23, 59, 59, 999);
-  return fim;
+  return new Date(hoje.getFullYear() - 1, 11, 31, 23, 59, 59, 999);
 }
 
 function estaNoPeriodo(data: Date | null, periodo: PeriodoFiltro) {
@@ -70,9 +69,7 @@ function estaNoPeriodo(data: Date | null, periodo: PeriodoFiltro) {
   if (inicio && data < inicio) return false;
 
   const fim = fimPeriodo(periodo);
-  if (fim && data > fim) return false;
-
-  return true;
+  return !fim || data <= fim;
 }
 
 function calcularValorOrcamento(orcamento: Orcamento) {
