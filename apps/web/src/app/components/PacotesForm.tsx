@@ -311,6 +311,7 @@ const aeroportosPadrao = [
   { value: "Doha (DOH)", label: "DOH — Doha" },
   { value: "Buenos Aires (EZE)", label: "EZE — Buenos Aires / Ezeiza" },
   { value: "Santiago (SCL)", label: "SCL — Santiago" },
+  { value: "San Andrés (ADZ)", label: "ADZ — San Andrés" },
 ];
 
 const normalizarLabelAeroporto = ({ value, label }: { value: string; label: string }) => {
