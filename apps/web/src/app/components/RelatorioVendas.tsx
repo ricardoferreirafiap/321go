@@ -11,7 +11,14 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 
 const COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
 
-type PeriodoFiltro = "ultimos-30" | "ultimos-90" | "ultimo-ano";
+type PeriodoFiltro =
+  | "ultimos-30"
+  | "ultimos-90"
+  | "3-meses"
+  | "6-meses"
+  | "este-ano"
+  | "ano-passado"
+  | "todos";
 
 function formatarMoeda(valor: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor);
@@ -25,18 +32,47 @@ function parseData(data: string) {
 
 function inicioPeriodo(periodo: PeriodoFiltro) {
   const hoje = new Date();
+
+  if (periodo === "todos") return null;
+
   const inicio = new Date(hoje);
 
   if (periodo === "ultimos-30") {
     inicio.setDate(hoje.getDate() - 30);
   } else if (periodo === "ultimos-90") {
     inicio.setDate(hoje.getDate() - 90);
-  } else {
-    inicio.setFullYear(hoje.getFullYear() - 1);
+  } else if (periodo === "3-meses") {
+    inicio.setMonth(hoje.getMonth() - 3);
+  } else if (periodo === "6-meses") {
+    inicio.setMonth(hoje.getMonth() - 6);
+  } else if (periodo === "este-ano") {
+    inicio.setMonth(0, 1);
+  } else if (periodo === "ano-passado") {
+    inicio.setFullYear(hoje.getFullYear() - 1, 0, 1);
   }
 
   inicio.setHours(0, 0, 0, 0);
   return inicio;
+}
+
+function fimPeriodo(periodo: PeriodoFiltro) {
+  if (periodo !== "ano-passado") return null;
+
+  const hoje = new Date();
+  const fim = new Date(hoje.getFullYear() - 1, 11, 31, 23, 59, 59, 999);
+  return fim;
+}
+
+function estaNoPeriodo(data: Date | null, periodo: PeriodoFiltro) {
+  if (!data) return false;
+
+  const inicio = inicioPeriodo(periodo);
+  if (inicio && data < inicio) return false;
+
+  const fim = fimPeriodo(periodo);
+  if (fim && data > fim) return false;
+
+  return true;
 }
 
 function calcularValorOrcamento(orcamento: Orcamento) {
@@ -53,6 +89,34 @@ function calcularValorOrcamento(orcamento: Orcamento) {
   const totalSeguro = (orcamento.seguro || []).reduce((acc, item: any) => acc + (Number(item?.valor) || 0), 0);
 
   return totalItens + totalHospedagem + totalTransporte + totalRestaurante + totalExperiencias + totalSeguro;
+}
+
+function limitesGrafico(periodo: PeriodoFiltro, lancamentos: LancamentoFinanceiro[], orcamentos: Orcamento[]) {
+  if (periodo === "todos") {
+    const datasLancamentos = lancamentos
+      .filter((item) => item.tipo === "receita" && !item.oculto)
+      .map((item) => parseData(item.data));
+    const datasOrcamentos = orcamentos
+      .map((item) => parseData(item.dataCriacao))
+      .filter((data): data is Date => data !== null);
+    const datas = [...datasLancamentos, ...datasOrcamentos]
+      .filter((data): data is Date => data !== null);
+
+    if (!datas.length) return null;
+
+    const inicio = new Date(Math.min(...datas.map((data) => data.getTime())));
+    const fim = new Date(Math.max(...datas.map((data) => data.getTime())));
+    inicio.setDate(1);
+    inicio.setHours(0, 0, 0, 0);
+    fim.setDate(1);
+    fim.setHours(0, 0, 0, 0);
+    return { inicio, fim };
+  }
+
+  const inicio = inicioPeriodo(periodo);
+  if (!inicio) return null;
+
+  return { inicio, fim: fimPeriodo(periodo) || new Date() };
 }
 
 export default function RelatorioVendas() {
@@ -93,19 +157,17 @@ export default function RelatorioVendas() {
   }, []);
 
   const dados = useMemo(() => {
-    const inicio = inicioPeriodo(periodo);
-
     const receitasPeriodo = lancamentos.filter((item) => {
       if (item.tipo !== "receita" || item.oculto) return false;
       const data = parseData(item.data);
-      return data ? data >= inicio : false;
+      return estaNoPeriodo(data, periodo);
     });
 
     const totalReceita = receitasPeriodo.reduce((acc, item) => acc + Number(item.valor || 0), 0);
 
     const orcamentosPeriodo = orcamentos.filter((item) => {
       const data = parseData(item.dataCriacao);
-      return data ? data >= inicio : false;
+      return estaNoPeriodo(data, periodo);
     });
 
     const orcamentosAprovados = orcamentosPeriodo.filter((item) => item.status === "Aprovado");
@@ -125,9 +187,22 @@ export default function RelatorioVendas() {
       receitasPorMesMap.set(chave, atual);
     });
 
-    const receitasPorMes = Array.from(receitasPorMesMap.entries())
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([, value]) => value);
+    const limites = limitesGrafico(periodo, lancamentos, orcamentos);
+    const receitasPorMes: { mes: string; valor: number }[] = [];
+
+    if (limites) {
+      const atual = new Date(limites.inicio.getFullYear(), limites.inicio.getMonth(), 1);
+      const fim = new Date(limites.fim.getFullYear(), limites.fim.getMonth(), 1);
+
+      while (atual <= fim) {
+        const chave = `${atual.getFullYear()}-${String(atual.getMonth() + 1).padStart(2, "0")}`;
+        receitasPorMes.push({
+          mes: atual.toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }),
+          valor: receitasPorMesMap.get(chave)?.valor || 0,
+        });
+        atual.setMonth(atual.getMonth() + 1);
+      }
+    }
 
     const distribuicaoStatus = ["Rascunho", "Enviado", "Aprovado", "Rejeitado", "Cancelado"]
       .map((status) => ({
@@ -161,7 +236,7 @@ export default function RelatorioVendas() {
   }, [lancamentos, orcamentos, periodo]);
 
   return (
-    <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
+    <div className="px-2 sm:px-4 lg:px-8 py-3 sm:py-8">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-4 sm:mb-6 gap-3">
         <div className="flex items-center gap-2 sm:gap-4">
           <Button
@@ -173,7 +248,7 @@ export default function RelatorioVendas() {
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold">Relatório de Vendas</h1>
+            <h1 className="text-xl sm:text-3xl font-bold">Relatório de Vendas</h1>
             <p className="text-xs sm:text-sm text-gray-600">Dados reais de receitas e orçamentos aprovados</p>
           </div>
         </div>
@@ -189,7 +264,7 @@ export default function RelatorioVendas() {
 
       <div id="relatorio-vendas-container">
         <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row gap-2 sm:gap-4">
-          <div className="flex-1 sm:max-w-xs">
+          <div className="w-full sm:max-w-xs">
             <label className="text-xs sm:text-sm font-medium text-gray-700 block mb-2">Período</label>
             <Select value={periodo} onValueChange={(value) => setPeriodo(value as PeriodoFiltro)}>
               <SelectTrigger className="h-9 sm:h-10 text-sm">
@@ -198,7 +273,11 @@ export default function RelatorioVendas() {
               <SelectContent>
                 <SelectItem value="ultimos-30">Últimos 30 dias</SelectItem>
                 <SelectItem value="ultimos-90">Últimos 90 dias</SelectItem>
-                <SelectItem value="ultimo-ano">Último ano</SelectItem>
+                <SelectItem value="3-meses">3 meses</SelectItem>
+                <SelectItem value="6-meses">6 meses</SelectItem>
+                <SelectItem value="este-ano">Este ano</SelectItem>
+                <SelectItem value="ano-passado">Ano passado</SelectItem>
+                <SelectItem value="todos">Todos</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -239,39 +318,41 @@ export default function RelatorioVendas() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
-          <Card className="p-3 sm:p-6">
+        <div className="mb-4 sm:mb-6 space-y-4 sm:space-y-6">
+          <Card className="w-full p-3 sm:p-6 overflow-hidden">
             <h3 className="font-semibold text-sm sm:text-lg mb-4">Receita por Mês</h3>
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={dados.receitasPorMes}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="mes" tick={{ fontSize: 12 }} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip formatter={(value) => formatarMoeda(Number(value))} />
-                <Bar dataKey="valor" fill="#3b82f6" name="Receita" />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="w-full overflow-x-auto">
+              <ResponsiveContainer width="100%" height={260} minWidth={280}>
+              <BarChart data={dados.receitasPorMes} margin={{ top: 5, right: 5, left: -10, bottom: 5 }}>
+                 <CartesianGrid strokeDasharray="3 3" />
+                 <XAxis dataKey="mes" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+                 <YAxis tick={{ fontSize: 10 }} width={58} />
+                 <Tooltip formatter={(value) => formatarMoeda(Number(value))} />
+                 <Bar dataKey="valor" fill="#3b82f6" name="Receita" />
+               </BarChart>
+              </ResponsiveContainer>
+            </div>
           </Card>
 
           <Card className="p-3 sm:p-6">
             <h3 className="font-semibold text-sm sm:text-lg mb-4">Status dos Orçamentos</h3>
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie data={dados.distribuicaoStatus} dataKey="value" nameKey="name" outerRadius={90} label>
-                  {dados.distribuicaoStatus.map((entry, index) => (
-                    <Cell key={entry.name} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            <ResponsiveContainer width="100%" height={220}>
+               <PieChart>
+                 <Pie data={dados.distribuicaoStatus} dataKey="value" nameKey="name" outerRadius={90} label>
+                   {dados.distribuicaoStatus.map((entry, index) => (
+                     <Cell key={entry.name} fill={COLORS[index % COLORS.length]} />
+                   ))}
+                 </Pie>
+                 <Tooltip />
+               </PieChart>
+             </ResponsiveContainer>
           </Card>
         </div>
 
         <Card className="p-3 sm:p-6">
           <h3 className="font-semibold text-sm sm:text-lg mb-4">Ranking de Clientes Aprovados</h3>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs sm:text-sm">
+            <table className="w-full min-w-[560px] text-xs sm:text-sm">
               <thead>
                 <tr className="border-b bg-gray-50">
                   <th className="text-left py-2 sm:py-3 px-2 sm:px-4 font-semibold text-gray-700">Cliente</th>
