@@ -70,18 +70,7 @@ function normalizarNomeParaAgrupamento(nome: string) {
     .toLocaleLowerCase("pt-BR");
 }
 
-function formatarDescricaoComCliente(item: LancamentoFinanceiro) {
-  const cliente = obterNomeClienteDaDescricao(item);
-  let descricao = item.descricao.trim();
 
-  const partes = descricao.split(" - ").map((parte) => parte.trim()).filter(Boolean);
-  if (partes.length > 1 && partes[partes.length - 1] === cliente) {
-    descricao = partes.slice(0, -1).join(" - ");
-  }
-
-  if (!descricao) return cliente;
-  return `${cliente} - ${descricao}`;
-}
 
 function obterPeriodo(filtro: string, hoje: Date): { inicio: Date | null; fim: Date } {
   const fim = new Date(hoje);
@@ -283,7 +272,7 @@ export default function LeadDashboard() {
         pizza: [{ name: "Despesas", value: totalDespesas }],
       },
       comissao: {
-        tituloBarras: "Comiss��o por mês",
+        tituloBarras: "Comissão por mês",
         tituloPizza: "Comissão no período",
         nomeBarras: "Comissão (R$)",
         barras: serieComissao,

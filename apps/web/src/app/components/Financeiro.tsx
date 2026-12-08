@@ -993,7 +993,7 @@ export default function Financeiro() {
 
       {erro && <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
 
-      {/* M��dulos financeiros */}
+      {/* Módulos financeiros */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         {/* Financial modules - Orçamentos moved to top menu */}
       </div>
@@ -1118,7 +1118,7 @@ export default function Financeiro() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b text-xs text-gray-500 uppercase tracking-wide">
-                        <th className="pb-2 text-left font-medium">Or��amento</th>
+                        <th className="pb-2 text-left font-medium">Orçamento</th>
                         <th className="pb-2 pr-4 text-left font-medium">Mês/Ano</th>
                         <th className="pb-2 text-right font-medium">Valor</th>
                         <th className="pb-2 text-right font-medium">Comissão</th>
@@ -1312,7 +1312,7 @@ export default function Financeiro() {
 
               <div>
                 <Label htmlFor="orcamento-lancamento">Orçamento aprovado</Label>
-                <Input id="orcamento-lancamento" list="orcamentos-aprovados" value={orcamentoBusca} onChange={(e) => selecionarOrcamento(e.target.value)} placeholder="Buscar por número ou cliente" className="mt-1 h-10 text-base sm:text-sm" disabled={tipo !== "receita"} />
+                <Input id="orcamento-lancamento" list="orcamentos-aprovados" value={orcamentoBusca} onChange={(e) => selecionarOrcamento(e.target.value)} placeholder="Buscar por n��mero ou cliente" className="mt-1 h-10 text-base sm:text-sm" disabled={tipo !== "receita"} />
                 <datalist id="orcamentos-aprovados">
                   {orcamentosAprovados.map((orcamento) => (
                     <option key={orcamento.id} value={`${orcamento.numero} - ${orcamento.cliente}`} />

@@ -889,7 +889,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     });
   };
 
-  // ─── voucher single-file ─���─────────────────────────────────���─────────────
+  // ─── voucher single-file ──────────────────────────────────���─────────────
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; if (!file) return;
     const isPDF = file.type === "application/pdf";
@@ -904,7 +904,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
   };
   const removerVoucher = () => { setVoucher(null); if (fileInputRef.current) fileInputRef.current.value = ""; };
 
-  // ─── adicionar via busca ──────────────────────────────────────────────────
+  // ─── adicionar via busca ─────────────────────────────────────────────────���
   const abrirDetalhes = (exp: any) => { setSelecionado(exp); setErro(""); };
 
   const adicionarExperiencia = () => {
@@ -1889,4 +1889,3 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
     </div>
   );
 }
-
