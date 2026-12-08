@@ -697,7 +697,7 @@ export default function Orcamentos() {
       const totalOrcamento = calcTotalOrcamento(orc);
       setEditandoIdLancamentoLista(null);
       setTipoLancamentoLista("receita");
-      setDescricaoLancamentoLista(`Receita do orçamento #${orc.numero} - ${orc.cliente}`);
+      setDescricaoLancamentoLista(`Venda #${orc.numero} - ${orc.cliente}`);
       setValorLancamentoLista(formatarMoedaInput(totalOrcamento));
       setDataLancamentoLista(orc.dataCriacao || new Date().toISOString().slice(0, 10));
       setPercentualComissaoLista("");
@@ -2199,7 +2199,7 @@ export default function Orcamentos() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
                     <Label htmlFor="lista-orcamento-pago">Quitado</Label>
                     <select
@@ -2278,3 +2278,4 @@ export default function Orcamentos() {
       </>
   );
 }
+

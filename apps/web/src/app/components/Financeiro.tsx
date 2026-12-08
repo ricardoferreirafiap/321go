@@ -50,6 +50,10 @@ function formatarMoeda(valor: number) {
   }).format(valor);
 }
 
+function normalizarDescricaoLancamento(descricao: string) {
+  return descricao.replace(/Receita do orçamento/gi, "Venda");
+}
+
 function formatarData(data: string) {
   if (!data) return "";
   const date = new Date(`${data}T00:00:00`);
@@ -258,7 +262,7 @@ export default function Financeiro() {
       // Abre modal em modo edição com os dados do lançamento existente
       setEditandoId(lancamentoExistente.id);
       setTipo(lancamentoExistente.tipo);
-      setDescricao(lancamentoExistente.descricao);
+      setDescricao(normalizarDescricaoLancamento(lancamentoExistente.descricao));
       setValor(new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(lancamentoExistente.valor));
       setData(obterDataLancamentoOrcamento(orc) || lancamentoExistente.data);
       setOrcamentoId(lancamentoExistente.orcamentoId);
@@ -288,7 +292,7 @@ export default function Financeiro() {
 
       setEditandoId(null);
       setTipo("receita");
-      setDescricao(`Receita do orçamento #${orc.numero} - ${orc.cliente}`);
+      setDescricao(`Venda #${orc.numero} - ${orc.cliente}`);
       setValor(new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(totalOrcamento));
       setData(obterDataLancamentoOrcamento(orc) || orc.dataCriacao || new Date().toISOString().slice(0, 10));
       setOrcamentoId(orc.id);
@@ -592,7 +596,7 @@ export default function Financeiro() {
     const novoValor = formatarMoedaInput(totalOrcamento);
     const comissaoSincronizada = sincronizarComissaoComValor(novoValor, origemComissao, percentualComissao, valorComissao);
     setOrcamentoId(encontrado.id);
-    setDescricao(`Receita do orçamento #${encontrado.numero} - ${encontrado.cliente}`);
+    setDescricao(`Venda #${encontrado.numero} - ${encontrado.cliente}`);
     setValor(novoValor);
     setPercentualComissao(comissaoSincronizada.percentualComissao);
     setValorComissao(comissaoSincronizada.valorComissao);
@@ -624,7 +628,7 @@ export default function Financeiro() {
   function abrirModalEdicao(lancamento: LancamentoFinanceiro) {
     setEditandoId(lancamento.id);
     setTipo(lancamento.tipo);
-    setDescricao(lancamento.descricao);
+    setDescricao(normalizarDescricaoLancamento(lancamento.descricao));
     setValor(formatarMoedaInput(lancamento.valor));
     setPercentualComissao(
       lancamento.comissaoPercentual === null ? "" : formatarNumeroInput(lancamento.comissaoPercentual)
@@ -734,11 +738,12 @@ export default function Financeiro() {
 
   function renderDescricao(transaction: LancamentoFinanceiro) {
     // Sempre tenta encontrar "#numero" na descrição
-    const partes = transaction.descricao.split(/(#\d+)/);
+    const descricaoNormalizada = normalizarDescricaoLancamento(transaction.descricao);
+    const partes = descricaoNormalizada.split(/(#\d+)/);
     const temNumeroNaDescricao = partes.length > 1;
 
     if (!temNumeroNaDescricao && !transaction.orcamentoId) {
-      return <p className="font-medium text-gray-900 text-sm">{transaction.descricao}</p>;
+      return <p className="font-medium text-gray-900 text-sm">{descricaoNormalizada}</p>;
     }
 
     const irParaOrcamento = (numeroExtraido?: string) => {
@@ -783,7 +788,7 @@ export default function Financeiro() {
     const labelNumero = transaction.orcamentoNumero ? `#${transaction.orcamentoNumero}` : "ver orçamento";
     return (
       <p className="font-medium text-gray-900 text-sm">
-        {transaction.descricao}{" "}
+        {descricaoNormalizada}{" "}
         <button type="button" onClick={() => irParaOrcamento()} className="text-blue-600 hover:underline font-semibold">
           {labelNumero}
         </button>
@@ -988,7 +993,7 @@ export default function Financeiro() {
 
       {erro && <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
 
-      {/* Módulos financeiros */}
+      {/* M��dulos financeiros */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         {/* Financial modules - Orçamentos moved to top menu */}
       </div>
