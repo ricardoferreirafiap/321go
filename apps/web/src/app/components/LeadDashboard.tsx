@@ -367,18 +367,15 @@ export default function LeadDashboard() {
       });
 
       const receitasOrdenadas = Array.from(receitasPorCliente.values()).sort((a, b) => {
-        let comparacao = 0;
-        if (ordemTabela.campo === "descricao") {
-          comparacao = a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" });
-        } else if (ordemTabela.campo === "receita") {
-          comparacao = a.receita - b.receita;
-        } else {
-          comparacao = a.comissao - b.comissao;
-        }
+        const comparacaoCampo = ordemTabela.campo === "descricao"
+          ? a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" })
+          : ordemTabela.campo === "receita"
+            ? a.receita - b.receita
+            : a.comissao - b.comissao;
+        const comparacao = comparacaoCampo !== 0
+          ? comparacaoCampo
+          : a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" });
 
-        if (comparacao === 0) {
-          comparacao = a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" });
-        }
         return ordemTabela.direcao === "asc" ? comparacao : -comparacao;
       });
 
