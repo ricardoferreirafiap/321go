@@ -1,7 +1,7 @@
 import { API_CONFIG } from "../data/apiConfig";
 import { Users, UserPlus, Package, CheckSquare, Briefcase } from "lucide-react";
 import { Card } from "./ui/card";
-import { useNavigate } from "react-router";
+import { Outlet, useLocation, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 
 interface Counts {
@@ -21,6 +21,7 @@ const cadastroOptions = [
     description: "Gerenciar cadastro de clientes",
     color: "text-blue-600",
     bgColor: "bg-blue-100",
+    activeBgColor: "border-blue-500 bg-blue-50/40",
     countKey: "clientes" as keyof Counts,
     route: "/cadastros/clientes",
   },
@@ -30,6 +31,7 @@ const cadastroOptions = [
     description: "Gerenciar fornecedores",
     color: "text-green-600",
     bgColor: "bg-green-100",
+    activeBgColor: "border-green-500 bg-green-50/40",
     countKey: "fornecedores" as keyof Counts,
     route: "/cadastros/fornecedores",
   },
@@ -39,6 +41,7 @@ const cadastroOptions = [
     description: "Cadastro de produtos e serviços",
     color: "text-purple-600",
     bgColor: "bg-purple-100",
+    activeBgColor: "border-purple-500 bg-purple-50/40",
     countKey: "produtos" as keyof Counts,
     route: "/cadastros/produtos",
   },
@@ -48,6 +51,7 @@ const cadastroOptions = [
     description: "Gerenciar tarefas e atividades",
     color: "text-indigo-600",
     bgColor: "bg-indigo-100",
+    activeBgColor: "border-indigo-500 bg-indigo-50/40",
     countKey: "tarefas" as keyof Counts,
     route: "/cadastros/tarefas",
   },
@@ -57,13 +61,15 @@ const cadastroOptions = [
     description: "Gerencie os usuários e colaboradores.",
     color: "text-teal-600",
     bgColor: "bg-teal-100",
+    activeBgColor: "border-teal-500 bg-teal-50/40",
     countKey: "funcionarios" as keyof Counts,
-    route: "/funcionario",
+    route: "/cadastros/funcionario",
   },
 ];
 
 export default function Cadastros() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [counts, setCounts] = useState<Counts | null>(null);
 
   useEffect(() => {
@@ -84,12 +90,13 @@ export default function Cadastros() {
         {cadastroOptions.map((option) => {
           const Icon = option.icon;
           const count = counts ? counts[option.countKey] : null;
+          const ativo = location.pathname === option.route || (location.pathname === "/cadastros" && option.route.endsWith("/clientes"));
 
           return (
             <Card
               key={option.title}
               onClick={() => navigate(option.route)}
-              className="p-4 sm:p-6 hover:shadow-lg transition-all cursor-pointer hover:border-blue-300 active:scale-[0.99] min-h-[148px]"
+              className={`p-4 sm:p-6 hover:shadow-lg transition-all cursor-pointer hover:border-blue-300 active:scale-[0.99] min-h-[148px] ${ativo ? option.activeBgColor : ""}`}
             >
               <div className="flex items-center justify-between mb-3 sm:mb-4 gap-3">
                 <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-lg ${option.bgColor} flex items-center justify-center flex-shrink-0`}>
@@ -107,6 +114,10 @@ export default function Cadastros() {
           );
         })}
       </div>
+
+      <section className="mt-5 sm:mt-8">
+        <Outlet />
+      </section>
     </div>
   );
 }

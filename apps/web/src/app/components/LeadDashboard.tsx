@@ -53,6 +53,36 @@ function moeda(valor: number) {
   }).format(valor);
 }
 
+function obterNomeClienteDaDescricao(item: LancamentoFinanceiro) {
+  const nomeDireto = (item.cliente ?? "").trim();
+  if (nomeDireto) return nomeDireto;
+
+  const partes = item.descricao.split(" - ").map((parte) => parte.trim()).filter(Boolean);
+  if (partes.length > 1) return partes[partes.length - 1];
+  return item.descricao.trim();
+}
+
+function normalizarNomeParaAgrupamento(nome: string) {
+  return nome
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .trim()
+    .toLocaleLowerCase("pt-BR");
+}
+
+function formatarDescricaoComCliente(item: LancamentoFinanceiro) {
+  const cliente = obterNomeClienteDaDescricao(item);
+  let descricao = item.descricao.trim();
+
+  const partes = descricao.split(" - ").map((parte) => parte.trim()).filter(Boolean);
+  if (partes.length > 1 && partes[partes.length - 1] === cliente) {
+    descricao = partes.slice(0, -1).join(" - ");
+  }
+
+  if (!descricao) return cliente;
+  return `${cliente} - ${descricao}`;
+}
+
 function obterPeriodo(filtro: string, hoje: Date): { inicio: Date | null; fim: Date } {
   const fim = new Date(hoje);
   fim.setHours(23, 59, 59, 999);
@@ -120,6 +150,10 @@ export default function LeadDashboard() {
   const [lancamentos, setLancamentos] = useState<LancamentoFinanceiro[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
+  const [ordemTabela, setOrdemTabela] = useState<{ campo: "descricao" | "receita" | "comissao"; direcao: "asc" | "desc" }>({
+    campo: "descricao",
+    direcao: "asc",
+  });
 
   useEffect(() => {
     async function carregarFinanceiro() {
@@ -249,7 +283,7 @@ export default function LeadDashboard() {
         pizza: [{ name: "Despesas", value: totalDespesas }],
       },
       comissao: {
-        tituloBarras: "Comissão por mês",
+        tituloBarras: "Comiss��o por mês",
         tituloPizza: "Comissão no período",
         nomeBarras: "Comissão (R$)",
         barras: serieComissao,
@@ -303,6 +337,64 @@ export default function LeadDashboard() {
       };
     }
 
+    if (cardAtivo === "receitas") {
+      const receitasPorCliente = new Map<string, {
+        cliente: string;
+        orcamentos: Set<string>;
+        receita: number;
+        comissao: number;
+      }>();
+
+      dashboard.receitas.forEach((item) => {
+        const cliente = obterNomeClienteDaDescricao(item);
+        const chave = normalizarNomeParaAgrupamento(cliente);
+        const atual = receitasPorCliente.get(chave) ?? {
+          cliente,
+          orcamentos: new Set<string>(),
+          receita: 0,
+          comissao: 0,
+        };
+        const identificadorOrcamento = item.orcamentoId !== null
+          ? `id:${item.orcamentoId}`
+          : item.orcamentoNumero
+            ? `numero:${item.orcamentoNumero}`
+            : `lancamento:${item.id}`;
+
+        atual.orcamentos.add(identificadorOrcamento);
+        atual.receita += Number(item.valor || 0);
+        atual.comissao += item.comissaoValor ?? 0;
+        receitasPorCliente.set(chave, atual);
+      });
+
+      const receitasOrdenadas = Array.from(receitasPorCliente.values()).sort((a, b) => {
+        let comparacao = 0;
+        if (ordemTabela.campo === "descricao") {
+          comparacao = a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" });
+        } else if (ordemTabela.campo === "receita") {
+          comparacao = a.receita - b.receita;
+        } else {
+          comparacao = a.comissao - b.comissao;
+        }
+
+        if (comparacao === 0) {
+          comparacao = a.cliente.localeCompare(b.cliente, "pt-BR", { sensitivity: "base" });
+        }
+        return ordemTabela.direcao === "asc" ? comparacao : -comparacao;
+      });
+
+      return {
+        colunas: ["Descrição / Viagens", "Receita", "Comissão"],
+        linhas: receitasOrdenadas.map((item) => {
+          const quantidade = item.orcamentos.size;
+          return [
+            `${item.cliente} — ${quantidade}`,
+            moeda(item.receita),
+            moeda(item.comissao),
+          ];
+        }),
+      };
+    }
+
     const somenteComissao = cardAtivo === "comissao" || cardAtivo === "mediaComissao";
     const receitas = somenteComissao
       ? dashboard.receitas.filter((item) => item.comissaoValor !== null)
@@ -318,10 +410,39 @@ export default function LeadDashboard() {
         item.cliente || "-",
       ]),
     };
-  }, [cardAtivo, dashboard.despesas, dashboard.receitas]);
+  }, [cardAtivo, dashboard.despesas, dashboard.receitas, ordemTabela]);
 
   const graficoAtivo = dashboard.graficos[cardAtivo];
   const tituloAtivo = dashboard.cards.find((card) => card.key === cardAtivo)?.titulo || "Financeiro";
+
+  const resumoReceitasTabela = useMemo(() => {
+    const clientes = new Set<string>();
+    const viagens = new Set<string>();
+
+    dashboard.receitas.forEach((item) => {
+      const cliente = obterNomeClienteDaDescricao(item);
+      clientes.add(normalizarNomeParaAgrupamento(cliente));
+
+      const identificadorViagem = item.orcamentoId !== null
+        ? `id:${item.orcamentoId}`
+        : item.orcamentoNumero
+          ? `numero:${item.orcamentoNumero}`
+          : `lancamento:${item.id}`;
+      viagens.add(identificadorViagem);
+    });
+
+    return {
+      clientes: clientes.size,
+      viagens: viagens.size,
+    };
+  }, [dashboard.receitas]);
+
+  function alterarOrdemTabela(campo: "descricao" | "receita" | "comissao") {
+    setOrdemTabela((atual) => ({
+      campo,
+      direcao: atual.campo === campo && atual.direcao === "asc" ? "desc" : "asc",
+    }));
+  }
 
   return (
     <div className="flex-1 space-y-6 p-4 pt-6 sm:p-8">
@@ -442,14 +563,44 @@ export default function LeadDashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Detalhes — {tituloAtivo}</CardTitle>
+          <CardTitle className="text-base">
+            {cardAtivo === "receitas"
+              ? `${resumoReceitasTabela.clientes} clientes | ${resumoReceitasTabela.viagens} viagens`
+              : `Detalhes — ${tituloAtivo}`}
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  {tabela.colunas.map((coluna) => <TableHead key={coluna}>{coluna}</TableHead>)}
+                  {tabela.colunas.map((coluna) => {
+                    if (cardAtivo !== "receitas") {
+                      return <TableHead key={coluna}>{coluna}</TableHead>;
+                    }
+
+                    const campo = coluna === "Receita"
+                      ? "receita"
+                      : coluna === "Comissão"
+                        ? "comissao"
+                        : "descricao";
+                    const ativo = ordemTabela.campo === campo;
+                    const indicativo = ativo ? (ordemTabela.direcao === "asc" ? "▲" : "▼") : "↕";
+
+                    return (
+                      <TableHead key={coluna}>
+                        <button
+                          type="button"
+                          onClick={() => alterarOrdemTabela(campo)}
+                          className="inline-flex items-center gap-1 whitespace-nowrap font-medium"
+                          title={`Ordenar por ${coluna}`}
+                        >
+                          {coluna}
+                          <span className="text-[10px] text-muted-foreground">{indicativo}</span>
+                        </button>
+                      </TableHead>
+                    );
+                  })}
                 </TableRow>
               </TableHeader>
               <TableBody>
