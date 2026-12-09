@@ -50,7 +50,7 @@ export default function Relatorios() {
   ];
 
   return (
-    <div className="py-4 sm:py-8">
+    <div>
       <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Relatórios</h1>
       <p className="text-sm sm:text-base text-gray-600 mb-6 sm:mb-8">Gere e visualize relatórios do sistema</p>
 

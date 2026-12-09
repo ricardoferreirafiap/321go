@@ -60,7 +60,7 @@ export default function Marketing() {
   return (
     <div className="space-y-6 md:space-y-8">
       <div>
-        <h1 className="mb-2">Marketing</h1>
+        <h1 className="mb-2 text-2xl font-bold text-gray-900 sm:text-3xl">Marketing</h1>
         <p className="text-sm text-gray-600 md:text-base">Gerencie suas campanhas e estratégias de marketing</p>
       </div>
 

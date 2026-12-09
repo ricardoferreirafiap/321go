@@ -1,6 +1,6 @@
 import { API_CONFIG } from "../data/apiConfig";
 import { Users, UserPlus, Package, CheckSquare, Briefcase } from "lucide-react";
-import { Card } from "./ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 
@@ -80,13 +80,13 @@ export default function Cadastros() {
   }, []);
 
   return (
-    <div className="w-full max-w-6xl mx-auto pb-16 sm:pb-0">
-      <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2 text-center sm:text-left">Cadastros</h1>
-      <p className="text-sm sm:text-base text-gray-500 mb-5 sm:mb-8 text-center sm:text-left">
+    <div className="w-full pb-16 sm:pb-0">
+      <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-2">Cadastros</h1>
+      <p className="text-sm sm:text-base text-gray-500 mb-5 sm:mb-8">
         Gerencie todos os cadastros do sistema
       </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6 lg:grid-cols-5 lg:gap-3">
         {cadastroOptions.map((option) => {
           const Icon = option.icon;
           const count = counts ? counts[option.countKey] : null;
@@ -96,20 +96,22 @@ export default function Cadastros() {
             <Card
               key={option.title}
               onClick={() => navigate(option.route)}
-              className={`p-4 sm:p-6 hover:shadow-lg transition-all cursor-pointer hover:border-blue-300 active:scale-[0.99] min-h-[148px] ${ativo ? option.activeBgColor : ""}`}
+              className={`cursor-pointer bg-white transition-all hover:border-blue-300 hover:shadow-md active:scale-[0.99] ${ativo ? option.activeBgColor : ""}`}
             >
-              <div className="flex items-center justify-between mb-3 sm:mb-4 gap-3">
-                <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-lg ${option.bgColor} flex items-center justify-center flex-shrink-0`}>
-                  <Icon className={`w-5 h-5 sm:w-6 sm:h-6 ${option.color}`} />
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-4 pb-2 pt-4">
+                <CardTitle className="text-sm font-medium text-gray-900">{option.title}</CardTitle>
+                <div className="flex items-center gap-2">
+                  <Icon className={`h-5 w-5 ${option.color}`} />
+                  {count !== null && (
+                    <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${option.bgColor} ${option.color}`}>
+                      {count.toLocaleString("pt-BR")}
+                    </span>
+                  )}
                 </div>
-                {count !== null && (
-                  <span className={`text-xs sm:text-sm font-bold px-2.5 sm:px-3 py-1 rounded-full ${option.bgColor} ${option.color}`}>
-                    {count.toLocaleString("pt-BR")}
-                  </span>
-                )}
-              </div>
-              <h3 className="font-semibold text-gray-900 mb-1.5 sm:mb-2 text-base sm:text-base">{option.title}</h3>
-              <p className="text-sm sm:text-sm text-gray-500 leading-relaxed">{option.description}</p>
+              </CardHeader>
+              <CardContent className="px-4 pb-4">
+                <p className="text-sm leading-relaxed text-gray-500">{option.description}</p>
+              </CardContent>
             </Card>
           );
         })}

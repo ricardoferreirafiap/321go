@@ -276,7 +276,7 @@ export default function LeadList() {
       {/* Cabeçalho */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Lista de Leads</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Leads</h1>
           <p className="text-sm text-gray-500 mt-1">{carregando ? "Carregando..." : `${leads.length} leads no total`}</p>
         </div>
         <Button onClick={abrirNovo} className="flex w-full items-center justify-center gap-2 bg-blue-600 text-white hover:bg-blue-700 sm:w-auto">

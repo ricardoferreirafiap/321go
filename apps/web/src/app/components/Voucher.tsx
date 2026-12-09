@@ -1910,7 +1910,7 @@ Clima:`;
   // ============ TELA FORMULÁRIO ============
   if (tela === "form") {
     return (
-        <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8 pb-24 sm:pb-8">
+        <div className="pb-24 sm:pb-8">
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               {form.cliente && (
@@ -2468,7 +2468,7 @@ Clima:`;
   // ============ TELA LISTA ============
   return (
       <>
-      <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
+      <div>
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Roteiros</h1>
@@ -2877,4 +2877,3 @@ Clima:`;
       </>
   );
 }
-

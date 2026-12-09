@@ -196,10 +196,10 @@ export default function Root() {
 
       {/* Conteúdo com Chat */}
       <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-8">
-        <div className="flex gap-8 relative">
+        <div className="flex relative">
           {/* Painel do Agente IA */}
           {!agendaOpen && (
-            <aside className={`hidden md:block flex-shrink-0 transition-all duration-300 ease-in-out ${aiChatOpen ? 'w-[400px]' : 'w-0'}`} style={{ overflow: 'hidden' }}>
+            <aside className={`hidden md:block flex-shrink-0 transition-all duration-300 ease-in-out ${aiChatOpen ? 'w-[400px] mr-8' : 'w-0'}`} style={{ overflow: 'hidden' }}>
               <AIChat setAiChatOpen={setAiChatOpen} />
             </aside>
           )}
@@ -218,7 +218,7 @@ export default function Root() {
 
           {/* Painel dos Favoritos */}
           {!agendaOpen && (
-            <aside className={`hidden md:block flex-shrink-0 transition-all duration-300 ease-in-out ${favoritosOpen ? 'w-[380px]' : 'w-0'}`} style={{ overflow: 'hidden' }}>
+            <aside className={`hidden md:block flex-shrink-0 transition-all duration-300 ease-in-out ${favoritosOpen ? 'w-[380px] ml-8' : 'w-0'}`} style={{ overflow: 'hidden' }}>
               <FavoritosOrcamentos setFavoritosOpen={setFavoritosOpen} />
             </aside>
           )}
@@ -233,7 +233,7 @@ export default function Root() {
 
           {/* Painel do WhatsApp */}
           {!agendaOpen && (
-            <aside className={`hidden md:block flex-shrink-0 transition-all duration-300 ease-in-out ${chatOpen ? 'w-[550px]' : 'w-0'}`} style={{ overflow: 'hidden' }}>
+            <aside className={`hidden md:block flex-shrink-0 transition-all duration-300 ease-in-out ${chatOpen ? 'w-[550px] ml-8' : 'w-0'}`} style={{ overflow: 'hidden' }}>
               <WhatsAppChat setChatOpen={setChatOpen} isVisible={chatOpen} />
             </aside>
           )}

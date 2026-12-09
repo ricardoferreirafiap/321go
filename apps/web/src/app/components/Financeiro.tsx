@@ -914,7 +914,7 @@ export default function Financeiro() {
       {/* Cabeçalho */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="mb-1">Financeiro</h1>
+          <h1 className="mb-1 text-2xl font-bold text-gray-900 sm:text-3xl">Financeiro</h1>
           <p className="text-sm text-gray-600">Visão geral das finanças</p>
         </div>
         <Button onClick={abrirModal} className="flex w-full items-center justify-center gap-2 bg-blue-600 text-white hover:bg-blue-700 sm:w-auto sm:justify-start shrink-0">
@@ -953,10 +953,10 @@ export default function Financeiro() {
                         setFiltroResumo((atual) => (atual === item.filtro ? "todos" : item.filtro));
                       }
                     }}
-                    className="w-full p-3 text-left sm:p-4"
+                    className="w-full p-3 text-center sm:p-4"
                     title={item.filtro === null ? item.title : filtroAtivo ? "Remover filtro" : `Filtrar por ${item.title.toLowerCase()}`}
                   >
-                    <div className="flex items-center gap-1.5 mb-2 sm:gap-2">
+                    <div className="mb-2 flex flex-col items-center gap-1.5 sm:gap-2">
                       <div className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg ${item.bgColor} flex items-center justify-center shrink-0`}>
                         <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${item.color}`} />
                       </div>

@@ -431,7 +431,7 @@ export default function LeadDashboard() {
   }
 
   return (
-    <div className="flex-1 space-y-6 p-4 pt-6 sm:p-8">
+    <div className="flex-1 space-y-6">
       <Card className="border border-emerald-200 bg-emerald-50/30">
         <CardHeader className="gap-4 pb-3">
           <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">

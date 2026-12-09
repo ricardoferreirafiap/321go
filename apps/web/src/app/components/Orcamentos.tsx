@@ -1383,7 +1383,7 @@ export default function Orcamentos() {
       { nome: "Experiências" as const, quantidade: experiencias.length, valor: moeda(totalExperienciasResumo) },
     ].filter((secao) => secao.quantidade > 0) as { nome: SecaoOrcamento; quantidade: number; valor: string }[];
     return (
-        <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
+        <div>
           <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col">
               {form.cliente && (
@@ -1890,7 +1890,7 @@ export default function Orcamentos() {
   // ============ TELA LISTA ============
   return (
       <>
-      <div className="px-3 sm:px-4 lg:px-8 py-4 sm:py-8">
+      <div>
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Vendas</h1>
@@ -2278,4 +2278,3 @@ export default function Orcamentos() {
       </>
   );
 }
-
