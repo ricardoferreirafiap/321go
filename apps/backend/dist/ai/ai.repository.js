@@ -248,9 +248,34 @@ let AiRepository = class AiRepository {
             };
         }
         if (payloadSource.includes('roteiro')) {
+            const destino = this.extractWonderfulDestination(promptSource);
+            const diasRaw = this.extractLineValue(promptSource, /\b(\d+)\s*dias?\b|dias?\s*[:=]\s*(\d+)/i, true);
+            const dias = diasRaw ? Number(diasRaw) : 3;
+            const perfil = this.extractBlockValue(promptSource, /-\s*Perfil da viagem selecionado:\s*([\s\S]*?)(?:\n\s*-\s*Diretrizes adicionais|$)/i);
+            const datas = Array.from(promptSource.matchAll(/\b(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})\b/g), (match) => this.normalizeDateToIso(match[1]))
+                .filter(Boolean)
+                .sort();
+            const contextoViagem = {
+                destino: destino || 'nao informado',
+                dataInicio: datas[0] || 'nao informado',
+                dataFim: datas[datas.length - 1] || 'nao informado',
+                viajantes: this.detectTravelers(promptSource),
+                orcamento: this.detectBudget(promptSource),
+                perfil: perfil || 'nao informado',
+                preferencias: { instrucoes: promptSource },
+            };
             return {
+                ...contextoViagem,
                 tipoSolicitacao: 'montar_roteiro',
+                mensagem: promptSource,
                 prompt: promptSource,
+                payload: contextoViagem,
+                perfilDetalhado: {
+                    estilo: contextoViagem.perfil,
+                    orcamento: contextoViagem.orcamento,
+                    viajantes: contextoViagem.viajantes,
+                },
+                dias: Number.isFinite(dias) && dias > 0 ? dias : 3,
                 ...(payloadSource ? { source: payloadSource } : {}),
             };
         }
