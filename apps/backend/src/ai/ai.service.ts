@@ -1,6 +1,7 @@
 import { BadRequestException, HttpException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { AiChatRequestDto } from './dto/ai-chat-request.dto';
 import { AiProvider, AiRepository, AiRepositoryError } from './ai.repository';
+import { AiItineraryRequestDto } from './dto/ai-itinerary-request.dto';
 import { WonderfulConversationRequestDto } from './dto/wonderful-conversation-request.dto';
 import { WonderfulConversationResponseDto } from './dto/wonderful-conversation-response.dto';
 
@@ -40,6 +41,24 @@ export class AiService {
       }
 
       this.rethrowAiError(error, 'Falha ao processar o chat de IA.');
+    }
+  }
+
+  async gerarRoteiro(dto: AiItineraryRequestDto) {
+    const prompt = String(dto.prompt || '').trim();
+    if (!prompt) {
+      throw new BadRequestException('O prompt do roteiro é obrigatório.');
+    }
+
+    try {
+      const reply = await this.aiRepository.generateReply(
+        'wonderful',
+        [{ role: 'user', content: prompt }],
+        this.normalizeSource(dto.source || 'ai_roteiro'),
+      );
+      return { reply, provider: 'wonderful' as const };
+    } catch (error) {
+      this.rethrowAiError(error, 'Falha ao gerar roteiro com IA.');
     }
   }
 
@@ -404,4 +423,3 @@ export class AiService {
     throw new InternalServerErrorException(fallbackMessage);
   }
 }
-

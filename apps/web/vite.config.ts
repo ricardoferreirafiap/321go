@@ -58,6 +58,7 @@ const apiProxyTarget = (process.env.VITE_DEV_BACKEND_URL || 'http://localhost:30
 
 export default defineConfig({
   root: appRoot,
+  base: './',
   define: {
     'import.meta.env.VITE_APP_VERSION': JSON.stringify(getBuildVersion()),
     'import.meta.env.VITE_LAST_UPDATE': JSON.stringify(getLastCommitDate()),

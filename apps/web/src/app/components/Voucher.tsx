@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router";
 import {
   Search, Plus, Edit2, X, Check, FileText, ChevronDown, ChevronUp,
-  User, Calendar, MapPin, Sparkles, Star
+  User, Calendar, MapPin, Sparkles, Star, RefreshCw
 } from "lucide-react"; // Adicionado Sparkles
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -37,7 +37,7 @@ import {
   listarLancamentosFinanceiros,
   type LancamentoFinanceiro,
 } from "../data/financeiroApi";
-import { enviarMensagemIA } from "../data/aiChatApi";
+import { enviarRoteiroIA } from "../data/aiChatApi";
 import { criarEvento } from "../data/eventosApi";
 import { prepararRoteiroSemAnexos, salvarRoteiroNoCache } from "../data/roteiroCache";
 import { formatarRespostaRoteiroParaCampo } from "../data/roteiroFormatter";
@@ -760,16 +760,7 @@ export default function Roteiros() {
     }
   }, []);
   const formularioCarregadoRef = useRef(false);
-  const [provedorRoteiroIA, setProvedorRoteiroIA] = useState<"automatico" | "gemini" | "groq" | "openai" | "wonderful">("wonderful");
-  const [iaRoteiroExibida, setIaRoteiroExibida] = useState("Wonderful");
-
-  const nomesProvedorIA: Record<typeof provedorRoteiroIA, string> = {
-    automatico: "Automático",
-    gemini: "Gemini",
-    groq: "Groq",
-    openai: "OpenAI",
-    wonderful: "Wonderful",
-  };
+  const [provedorRoteiroIA, setProvedorRoteiroIA] = useState<"automatico" | "gemini" | "groq" | "openai">("automatico");
   
   function obterDestinoPrincipalOrcamento(orcBase?: Partial<Orcamento>, preferirEstadoFormulario = false) {
     const hospedagemFonte = hospedagem.length > 0 ? hospedagem : Array.isArray(orcBase?.hospedagem) ? orcBase.hospedagem : [];
@@ -1011,7 +1002,7 @@ export default function Roteiros() {
       // After initial load, any change marks as changed
       setHouveAlteracoes(true);
     }
-  }, [form, pacotes, voos, hospedagem, roteiro, dayByDay, transporte, restaurante, experiencias, perfilViagemSelecionado, tela]);
+  }, [form, pacotes, voos, hospedagem, roteiro, dayByDay, transporte, restaurante, experiencias, perfilViagemSelecionado, promptPerfilViagemIA, tela]);
 
   const filtrados = lista
     .filter((o) => {
@@ -1182,6 +1173,7 @@ export default function Roteiros() {
   }
 
   function toggleOpcaoPerfilViagem(chave: string) {
+    setHouveAlteracoes(true);
     setPerfilViagemSelecionado((prev) => (
         prev.includes(chave) ? prev.filter((item) => item !== chave) : [...prev, chave]
     ));
@@ -1836,10 +1828,8 @@ Clima:`;
       const errosProvedores: string[] = [];
 
       const tentarComProvedor = async (provedor: "openai" | "groq" | "gemini" | "wonderful") => {
-        const data = await enviarMensagemIA(
-            [{ role: "user", content: prompt }],
-            provedor
-        );
+        void provedor;
+        const data = await enviarRoteiroIA(prompt, "web:orcamento:roteiro");
         return data.reply;
       };
 
@@ -1848,10 +1838,7 @@ Clima:`;
         for (const provedor of provedores) {
           try {
             respostaFinal = await tentarComProvedor(provedor);
-            if (respostaFinal) {
-              setIaRoteiroExibida(nomesProvedorIA[provedor]);
-              break;
-            }
+            if (respostaFinal) break;
           } catch (error) {
             const erroMsg = error instanceof Error ? error.message : JSON.stringify(error);
             errosProvedores.push(`${provedor.toUpperCase()}: ${erroMsg}`);
@@ -1864,8 +1851,7 @@ Clima:`;
           return;
         }
       } else {
-        respostaFinal = await tentarComProvedor(provedorRoteiroIA as Exclude<typeof provedorRoteiroIA, "automatico">);
-        setIaRoteiroExibida(nomesProvedorIA[provedorRoteiroIA]);
+        respostaFinal = await tentarComProvedor(provedorRoteiroIA);
       }
 
       const destinosPacotes = Array.from(
@@ -1905,6 +1891,46 @@ Clima:`;
     } finally {
       setGerandoRoteiro(false);
     }
+  }
+
+  function atualizarPromptRoteiroIA() {
+    const secoesAutomaticas = ["Pacotes (resumo):", "Restaurantes (resumo):", "Experiências (resumo):"];
+    const inicioSecaoAutomatica = secoesAutomaticas
+      .map((secao) => promptRoteiroIA.indexOf(secao))
+      .filter((indice) => indice >= 0)
+      .reduce((menor, indice) => Math.min(menor, indice), promptRoteiroIA.length);
+    const instrucoes = promptRoteiroIA.slice(0, inicioSecaoAutomatica).trim();
+    const resumirItens = (itens: any[], campos: string[]) =>
+      itens
+        .map((item, index) => {
+          const detalhes = campos
+            .map((campo) => String(item?.[campo] ?? "").trim())
+            .filter(Boolean);
+          return detalhes.length > 0 ? `${index + 1}) ${detalhes.join(" | ")}` : "";
+        })
+        .filter(Boolean);
+    const pacotesResumo = resumirItens(pacotes, [
+      "operador", "ciaAerea", "reserva", "destinoIda", "destino",
+      "hospedagemNome", "hospedagemCheckin", "hospedagemCheckout", "ingressoNomeAtracao",
+    ]);
+    const restaurantesResumo = resumirItens(restaurante, [
+      "nome", "local", "tipoCozinha", "data", "horario",
+    ]);
+    const experienciasResumo = resumirItens(experiencias, [
+      "nome", "local", "tipo", "data", "horario", "duracao",
+    ]);
+    const destino = String(form.destino ?? "").trim();
+    const contextoBase = `Crie uma sugestão de roteiro de viagem para ${form.cliente || "o cliente"}${destino ? ` em ${destino}` : ""}.`;
+    const promptAtualizado = [
+      instrucoes || contextoBase,
+      pacotesResumo.length ? `Pacotes (resumo):\n${pacotesResumo.join("\n")}` : "",
+      restaurantesResumo.length ? `Restaurantes (resumo):\n${restaurantesResumo.join("\n")}` : "",
+      experienciasResumo.length ? `Experiências (resumo):\n${experienciasResumo.join("\n")}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    setPromptRoteiroIA(promptAtualizado);
   }
 
   // ============ TELA FORMULÁRIO ============
@@ -2133,7 +2159,20 @@ Clima:`;
                         {section === 'Roteiro' && (
                             <div>
                               <div className="mb-4">
-                                <Label htmlFor="prompt-roteiro-ia">Prompt para Sugestão de Roteiro com IA</Label>
+                                <div className="flex items-center justify-between gap-2">
+                                  <Label htmlFor="prompt-roteiro-ia">Prompt para Sugestão de Roteiro com IA</Label>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={atualizarPromptRoteiroIA}
+                                    title="Atualizar prompt com os dados do roteiro"
+                                    aria-label="Atualizar prompt com os dados do roteiro"
+                                    className="h-7 w-7 p-0 text-gray-500 hover:text-indigo-600"
+                                  >
+                                    <RefreshCw className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
                                 <textarea
                                     id="prompt-roteiro-ia"
                                     value={promptRoteiroIA}
@@ -2145,10 +2184,6 @@ Clima:`;
                               <div className="mb-2 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <Label htmlFor="roteiro-texto">Roteiro</Label>
-                                  <div className="flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-1.5">
-                                    <span className="text-[10px] font-semibold uppercase tracking-wide text-indigo-600">IA</span>
-                                    <span className="text-xs font-medium text-indigo-700">{iaRoteiroExibida}</span>
-                                  </div>
                                 </div>
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
                                   <select
@@ -2156,7 +2191,6 @@ Clima:`;
                                     onChange={(e) => {
                                       const valor = e.target.value as typeof provedorRoteiroIA;
                                       setProvedorRoteiroIA(valor);
-                                      setIaRoteiroExibida(nomesProvedorIA[valor]);
                                     }}
                                     className="h-9 w-full rounded-md border border-indigo-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:w-auto"
                                     disabled={gerandoRoteiro}
@@ -2165,7 +2199,6 @@ Clima:`;
                                     <option value="gemini">Gemini</option>
                                     <option value="groq">Groq</option>
                                     <option value="openai">OpenAI</option>
-                                    <option value="wonderful">Wonderful</option>
                                   </select>
                                   <Button
                                       type="button"
@@ -2239,7 +2272,10 @@ Clima:`;
                         <textarea
                             id="prompt-perfil-viagem-ia"
                             value={promptPerfilViagemIA}
-                            onChange={(e) => setPromptPerfilViagemIA(e.target.value)}
+                            onChange={(e) => {
+                              setPromptPerfilViagemIA(e.target.value);
+                              setHouveAlteracoes(true);
+                            }}
                             placeholder="Ex.: Priorize experiências gastronômicas locais, ritmo leve, atividades para crianças e deslocamentos curtos."
                             className="mt-1 min-h-24 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         />

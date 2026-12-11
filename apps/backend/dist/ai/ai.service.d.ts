@@ -1,5 +1,6 @@
 import { AiChatRequestDto } from './dto/ai-chat-request.dto';
 import { AiProvider, AiRepository } from './ai.repository';
+import { AiItineraryRequestDto } from './dto/ai-itinerary-request.dto';
 import { WonderfulConversationRequestDto } from './dto/wonderful-conversation-request.dto';
 import { WonderfulConversationResponseDto } from './dto/wonderful-conversation-response.dto';
 export declare class AiService {
@@ -8,6 +9,10 @@ export declare class AiService {
     chat(dto: AiChatRequestDto): Promise<{
         reply: string;
         provider: AiProvider;
+    }>;
+    gerarRoteiro(dto: AiItineraryRequestDto): Promise<{
+        reply: string;
+        provider: "wonderful";
     }>;
     conversarComWonderful(dto: WonderfulConversationRequestDto): Promise<WonderfulConversationResponseDto>;
     private resolveProvider;

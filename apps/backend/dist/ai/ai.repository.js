@@ -53,7 +53,19 @@ let AiRepository = class AiRepository {
                 body: JSON.stringify(payload),
             });
         }
-        catch {
+        catch (error) {
+            const cause = error instanceof Error ? error.cause : undefined;
+            const causeDetails = cause && typeof cause === 'object'
+                ? {
+                    name: 'name' in cause && typeof cause.name === 'string' ? cause.name : undefined,
+                    code: 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined,
+                    syscall: 'syscall' in cause && typeof cause.syscall === 'string' ? cause.syscall : undefined,
+                }
+                : {};
+            console.error('[Wonderful][Webhook][NetworkError]', {
+                name: error instanceof Error ? error.name : 'UnknownError',
+                ...causeDetails,
+            });
             throw new AiRepositoryError('Falha ao conectar ao webhook da Wonderful.', 'AI_PROVIDER_UNAVAILABLE', 502);
         }
         const createParsed = await this.readPayload(createResponse);
@@ -232,6 +244,13 @@ let AiRepository = class AiRepository {
                 },
                 destino: structuredTravelRequest.destination || 'nao informado',
                 dias: structuredTravelRequest.days ?? 3,
+                ...(payloadSource ? { source: payloadSource } : {}),
+            };
+        }
+        if (payloadSource.includes('roteiro')) {
+            return {
+                tipoSolicitacao: 'montar_roteiro',
+                prompt: promptSource,
                 ...(payloadSource ? { source: payloadSource } : {}),
             };
         }

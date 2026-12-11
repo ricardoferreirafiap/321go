@@ -164,3 +164,16 @@ export function enviarMensagemIAConversacional(mensagem: string, source?: string
     }),
   });
 }
+
+export function enviarRoteiroIA(prompt: string, source?: string) {
+  const normalizedPrompt = String(prompt || "").trim();
+  const normalizedSource = String(source || "").trim();
+
+  return request<AIChatResponse>("/ai/roteiros", {
+    method: "POST",
+    body: JSON.stringify({
+      prompt: normalizedPrompt,
+      ...(normalizedSource ? { source: normalizedSource } : {}),
+    }),
+  });
+}

@@ -13,6 +13,7 @@ exports.AiItineraryRequestDto = void 0;
 const class_validator_1 = require("class-validator");
 class AiItineraryRequestDto {
     prompt;
+    source;
 }
 exports.AiItineraryRequestDto = AiItineraryRequestDto;
 __decorate([
@@ -20,4 +21,10 @@ __decorate([
     (0, class_validator_1.IsNotEmpty)(),
     __metadata("design:type", String)
 ], AiItineraryRequestDto.prototype, "prompt", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(120),
+    __metadata("design:type", String)
+], AiItineraryRequestDto.prototype, "source", void 0);
 //# sourceMappingURL=ai-itinerary-request.dto.js.map

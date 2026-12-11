@@ -3,7 +3,7 @@ import { Card } from "./ui/card";
 import { Bot, MessageSquarePlus, PanelLeftClose, Send } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
-import { enviarMensagemIAConversacional } from "../data/aiChatApi";
+import { enviarMensagemIAConversacional, enviarRoteiroIA } from "../data/aiChatApi";
 import { categoricalIntents, type CategoricalIntent } from "../config/aiIntents";
 import { listarLeads, type Lead } from "../data/leadsApi";
 import { atualizarOrcamento, buscarOrcamentoPorNumero, listarOrcamentos, type StatusOrc, type StatusViagem } from "../data/orcamentosApi";
@@ -927,7 +927,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     }
   }, [contextualQuestions.length, contextualStepIndex]);
 
-  const sendMessage = async (rawText: string) => {
+  const sendMessage = async (rawText: string, isItineraryRequest = false) => {
     const trimmedInput = rawText.trim();
     if (!trimmedInput || isSending) {
       return;
@@ -962,7 +962,9 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setIsSending(true);
 
     try {
-      const { reply } = await enviarMensagemIAConversacional(trimmedInput, "web:ai-chat");
+      const { reply } = isItineraryRequest
+        ? await enviarRoteiroIA(trimmedInput, "web:ai-chat:roteiro")
+        : await enviarMensagemIAConversacional(trimmedInput, "web:ai-chat");
       const sanitizedReply = sanitizeAiReply(reply);
       setMessages((prev) => [...prev, { sender: "ai", text: sanitizedReply || reply }]);
     } catch (error) {
@@ -1039,6 +1041,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     const destinationSummary = selectedDestinationParts.length > 0 ? selectedDestinationParts.join(" / ") : "não informado";
     await sendMessage(
       `Crie um roteiro com os dados: destino ${destinationSummary}; data da viagem ${tripStartDate} a ${tripEndDate}; viajantes ${tripTravelers}; faixa de orçamento ${selectedBudgetRange}; perfil da viagem ${selectedPassengerProfile}; foco da viagem ${selectedTravelFocus}.`,
+      true,
     );
   };
 

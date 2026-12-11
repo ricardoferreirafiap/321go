@@ -47,6 +47,19 @@ let AiService = class AiService {
             this.rethrowAiError(error, 'Falha ao processar o chat de IA.');
         }
     }
+    async gerarRoteiro(dto) {
+        const prompt = String(dto.prompt || '').trim();
+        if (!prompt) {
+            throw new common_1.BadRequestException('O prompt do roteiro é obrigatório.');
+        }
+        try {
+            const reply = await this.aiRepository.generateReply('wonderful', [{ role: 'user', content: prompt }], this.normalizeSource(dto.source || 'ai_roteiro'));
+            return { reply, provider: 'wonderful' };
+        }
+        catch (error) {
+            this.rethrowAiError(error, 'Falha ao gerar roteiro com IA.');
+        }
+    }
     async conversarComWonderful(dto) {
         const source = this.normalizeSource(dto.source || 'ai_conversacional');
         const mensagemUsuario = this.normalizeConversationMessage(dto.mensagem);
