@@ -12,6 +12,7 @@ import { listarFornecedores } from "../data/fornecedoresApi";
 import { listarProdutos } from "../data/produtosApi";
 import { listarTarefas } from "../data/tarefasApi";
 import { listarFuncionarios } from "../data/funcionariosApi";
+import { listarCidadesDoEstado, listarEstadosDoPais, type LocationOption } from "../data/locationsApi";
 
 interface AIChatProps {
   setAiChatOpen: (open: boolean) => void;
@@ -77,6 +78,19 @@ const topDestinationCountries = [
   "Itália",
   "Portugal",
 ] as const;
+
+const countryCodeByNormalizedName: Record<string, string> = {
+  alemanha: "DE",
+  argentina: "AR",
+  brasil: "BR",
+  canada: "CA",
+  chile: "CL",
+  espanha: "ES",
+  "estados unidos": "US",
+  franca: "FR",
+  italia: "IT",
+  portugal: "PT",
+};
 
 const topDestinationStates: Array<{ country: (typeof topDestinationCountries)[number]; state: string }> = [
   { country: "Alemanha", state: "Baviera" },
@@ -155,34 +169,6 @@ const passengerProfileOptions: PassengerProfile[] = ["Casal", "Família", "Sozin
 const budgetRangeOptions: BudgetRange[] = ["Econômica", "Intermediária", "Premium"];
 const travelFocusPresetOptions: TravelFocusPreset[] = ["Compras", "Gastronomia", "Passeios", "Digitar manualmente"];
 const travelerQuantityOptions = Array.from({ length: 10 }, (_, index) => String(index + 1));
-
-const countryToStatesMap = topDestinationStates.reduce<Record<string, string[]>>((acc, item) => {
-  const list = acc[item.country] || [];
-  if (!list.includes(item.state)) {
-    list.push(item.state);
-  }
-  acc[item.country] = list;
-  return acc;
-}, {});
-
-const countryStateToCitiesMap = topDestinationCities.reduce<Record<string, string[]>>((acc, item) => {
-  const key = `${item.country}::${item.state}`;
-  const list = acc[key] || [];
-  if (!list.includes(item.city)) {
-    list.push(item.city);
-  }
-  acc[key] = list;
-  return acc;
-}, {});
-
-const countryToCitiesMap = topDestinationCities.reduce<Record<string, string[]>>((acc, item) => {
-  const list = acc[item.country] || [];
-  if (!list.includes(item.city)) {
-    list.push(item.city);
-  }
-  acc[item.country] = list;
-  return acc;
-}, {});
 
 const quickQuestionLabelByKey: Record<keyof TravelContextDraft, string> = {
   destination: "Destino",
@@ -341,73 +327,6 @@ function parseBrDate(value: string): Date | null {
   return date;
 }
 
-function parseDestinoParts(destino: string): { country: string; state: string; city: string } {
-  const raw = String(destino || "").trim();
-  if (!raw) {
-    return { country: "", state: "", city: "" };
-  }
-
-  const cleanParts = (value: string, separator: RegExp | string) =>
-    value
-      .split(separator)
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
-
-  const slashParts = cleanParts(raw, "/");
-  if (slashParts.length >= 3) {
-    return {
-      country: slashParts[0],
-      state: slashParts[1],
-      city: slashParts[2],
-    };
-  }
-  if (slashParts.length === 2) {
-    return {
-      country: "",
-      state: slashParts[0],
-      city: slashParts[1],
-    };
-  }
-
-  const commaParts = cleanParts(raw, ",");
-  if (commaParts.length >= 3) {
-    return {
-      country: commaParts[2],
-      state: commaParts[1],
-      city: commaParts[0],
-    };
-  }
-  if (commaParts.length === 2) {
-    return {
-      country: "",
-      state: commaParts[1],
-      city: commaParts[0],
-    };
-  }
-
-  const dashParts = cleanParts(raw, /\s[-–—]\s/);
-  if (dashParts.length >= 3) {
-    return {
-      country: dashParts[2],
-      state: dashParts[1],
-      city: dashParts[0],
-    };
-  }
-  if (dashParts.length === 2) {
-    return {
-      country: "",
-      state: dashParts[1],
-      city: dashParts[0],
-    };
-  }
-
-  return {
-    country: "",
-    state: "",
-    city: raw,
-  };
-}
-
 export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
@@ -425,6 +344,11 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
   const [selectedCountry, setSelectedCountry] = useState("");
   const [selectedState, setSelectedState] = useState("");
   const [selectedCity, setSelectedCity] = useState("");
+  const [apiStates, setApiStates] = useState<LocationOption[]>([]);
+  const [apiCities, setApiCities] = useState<LocationOption[]>([]);
+  const [isLoadingStates, setIsLoadingStates] = useState(false);
+  const [isLoadingCities, setIsLoadingCities] = useState(false);
+  const [locationLoadError, setLocationLoadError] = useState("");
   const [tripStartDate, setTripStartDate] = useState("");
   const [tripEndDate, setTripEndDate] = useState("");
   const [tripTravelers, setTripTravelers] = useState("");
@@ -432,18 +356,77 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
   const [selectedPassengerProfile, setSelectedPassengerProfile] = useState<PassengerProfile | "">("");
   const [selectedTravelFocusPreset, setSelectedTravelFocusPreset] = useState<TravelFocusPreset | "">("");
   const [customTravelFocus, setCustomTravelFocus] = useState("");
-  const [travelStatesFromSystem, setTravelStatesFromSystem] = useState<string[]>(
-    topDestinationStates.map((item) => item.state).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
-  );
-  const [travelCitiesFromSystem, setTravelCitiesFromSystem] = useState<string[]>(
-    topDestinationCities.map((item) => item.city).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
-  );
-  const [travelStatesByCountry, setTravelStatesByCountry] = useState<Record<string, string[]>>({});
-  const [travelCitiesByCountryState, setTravelCitiesByCountryState] = useState<Record<string, string[]>>({});
-  const [travelCitiesByCountry, setTravelCitiesByCountry] = useState<Record<string, string[]>>({});
   const [periodStartDate, setPeriodStartDate] = useState("");
   const [periodEndDate, setPeriodEndDate] = useState("");
   const [contextualStepIndex, setContextualStepIndex] = useState(0);
+
+  useEffect(() => {
+    if (!selectedCountry) {
+      setApiStates([]);
+      setApiCities([]);
+      setIsLoadingStates(false);
+      setIsLoadingCities(false);
+      return;
+    }
+
+    const countryCode = countryCodeByNormalizedName[normalizeText(selectedCountry)];
+    if (!countryCode) {
+      setApiStates([]);
+      setLocationLoadError(`Não foi possível identificar o código do país "${selectedCountry}".`);
+      return;
+    }
+
+    const controller = new AbortController();
+    setApiStates([]);
+    setApiCities([]);
+    setIsLoadingStates(true);
+    setLocationLoadError("");
+    listarEstadosDoPais(countryCode, controller.signal)
+      .then(setApiStates)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setApiStates([]);
+          setLocationLoadError(error instanceof Error ? error.message : "Não foi possível carregar os estados.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingStates(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedCountry]);
+
+  useEffect(() => {
+    const countryCode = countryCodeByNormalizedName[normalizeText(selectedCountry)];
+    const selectedStateOption = apiStates.find((option) => option.name === selectedState);
+    if (!countryCode || !selectedStateOption) {
+      setApiCities([]);
+      setIsLoadingCities(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setApiCities([]);
+    setIsLoadingCities(true);
+    setLocationLoadError("");
+    listarCidadesDoEstado(countryCode, selectedStateOption.code, controller.signal)
+      .then(setApiCities)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setApiCities([]);
+          setLocationLoadError(error instanceof Error ? error.message : "Não foi possível carregar as cidades.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingCities(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [apiStates, selectedCountry, selectedState]);
 
   const lastAiMessageIndex = [...messages].map((message, index) => ({ message, index })).reverse().find((entry) => entry.message.sender === "ai")?.index ?? -1;
   const lastAiMessage = lastAiMessageIndex >= 0 ? messages[lastAiMessageIndex] : null;
@@ -489,44 +472,11 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
   const optionGroupClass = "flex flex-col gap-2";
   const optionButtonClass = "h-9 w-full justify-start px-3 text-left";
 
-  const mergeDistinct = (base: string[], extra: string[], max: number) => {
-    const seen = new Set<string>();
-    const merged = [...base, ...extra].filter((value) => {
-      const key = normalizeText(value);
-      if (seen.has(key)) {
-        return false;
-      }
-      seen.add(key);
-      return true;
-    });
-    return merged.slice(0, max);
-  };
-
   const countryOptions = topDestinationCountries.slice().sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 10);
-  const countryStatesStatic = selectedCountry ? countryToStatesMap[selectedCountry] || [] : [];
-  const countryStatesDynamic = selectedCountry ? travelStatesByCountry[selectedCountry] || [] : [];
-  const stateOptions = mergeDistinct(
-    [...countryStatesStatic, ...countryStatesDynamic].sort((a, b) => a.localeCompare(b, "pt-BR")),
-    travelStatesFromSystem,
-    30,
-  )
+  const stateOptions = apiStates.map((option) => option.name)
     .slice()
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
-  const countryCitiesStatic = selectedCountry
-    ? selectedState
-      ? countryStateToCitiesMap[`${selectedCountry}::${selectedState}`] || []
-      : countryToCitiesMap[selectedCountry] || []
-    : [];
-  const countryCitiesDynamic = selectedCountry
-    ? selectedState
-      ? travelCitiesByCountryState[`${selectedCountry}::${selectedState}`] || []
-      : travelCitiesByCountry[selectedCountry] || []
-    : [];
-  const cityOptions = mergeDistinct(
-    [...countryCitiesStatic, ...countryCitiesDynamic].sort((a, b) => a.localeCompare(b, "pt-BR")),
-    travelCitiesFromSystem,
-    30,
-  )
+  const cityOptions = apiCities.map((option) => option.name)
     .slice()
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
   const selectedDestinationParts = [selectedCountry, selectedState, selectedCity].filter((value) => value.trim().length > 0);
@@ -738,75 +688,6 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
     try {
       const orcamentos = await listarOrcamentos();
-      const viagensEfetuadas = orcamentos.filter((item) => normalizeText(item.statusViagem || "") === normalizeText("Finalizada"));
-      const rankingSource = viagensEfetuadas.length > 0 ? viagensEfetuadas : orcamentos;
-
-      const stateSet = new Set<string>();
-      const citySet = new Set<string>();
-      const nextStatesByCountry = new Map<string, Set<string>>();
-      const nextCitiesByCountryState = new Map<string, Set<string>>();
-      const nextCitiesByCountry = new Map<string, Set<string>>();
-
-      rankingSource.forEach((item) => {
-        const parts = parseDestinoParts(String(item.destino || ""));
-        if (parts.state) {
-          stateSet.add(parts.state);
-        }
-        if (parts.city) {
-          citySet.add(parts.city);
-        }
-        if (parts.country && parts.state) {
-          const stateKey = parts.country;
-          const existingStates = nextStatesByCountry.get(stateKey) || new Set<string>();
-          existingStates.add(parts.state);
-          nextStatesByCountry.set(stateKey, existingStates);
-        }
-        if (parts.country && parts.city) {
-          const countryKey = parts.country;
-          const existingCountryCities = nextCitiesByCountry.get(countryKey) || new Set<string>();
-          existingCountryCities.add(parts.city);
-          nextCitiesByCountry.set(countryKey, existingCountryCities);
-        }
-        if (parts.country && parts.state && parts.city) {
-          const key = `${parts.country}::${parts.state}`;
-          const existingCities = nextCitiesByCountryState.get(key) || new Set<string>();
-          existingCities.add(parts.city);
-          nextCitiesByCountryState.set(key, existingCities);
-        }
-      });
-
-      const statesFromTrips = Array.from(stateSet).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30);
-      const citiesFromTrips = Array.from(citySet).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30);
-
-      setTravelStatesFromSystem(
-        statesFromTrips.length > 0
-          ? statesFromTrips
-          : topDestinationStates.map((item) => item.state).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
-      );
-      setTravelCitiesFromSystem(
-        citiesFromTrips.length > 0
-          ? citiesFromTrips
-          : topDestinationCities.map((item) => item.city).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30),
-      );
-      setTravelStatesByCountry(
-        Array.from(nextStatesByCountry.entries()).reduce<Record<string, string[]>>((acc, [country, values]) => {
-          acc[country] = Array.from(values).sort((a, b) => a.localeCompare(b, "pt-BR"));
-          return acc;
-        }, {}),
-      );
-      setTravelCitiesByCountry(
-        Array.from(nextCitiesByCountry.entries()).reduce<Record<string, string[]>>((acc, [country, values]) => {
-          acc[country] = Array.from(values).sort((a, b) => a.localeCompare(b, "pt-BR"));
-          return acc;
-        }, {}),
-      );
-      setTravelCitiesByCountryState(
-        Array.from(nextCitiesByCountryState.entries()).reduce<Record<string, string[]>>((acc, [key, values]) => {
-          acc[key] = Array.from(values).sort((a, b) => a.localeCompare(b, "pt-BR"));
-          return acc;
-        }, {}),
-      );
-
       const fromRoteiros: DestinationOption[] = orcamentos
         .map((item) => String(item.destino || "").trim())
         .filter((value) => value && !/^sem destino$/i.test(value))
@@ -822,12 +703,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       });
 
       Array.from(uniqueMap.values());
-    } catch {
-      setTravelStatesFromSystem(topDestinationStates.map((item) => item.state).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30));
-      setTravelCitiesFromSystem(topDestinationCities.map((item) => item.city).sort((a, b) => a.localeCompare(b, "pt-BR")).slice(0, 30));
-      setTravelStatesByCountry({});
-      setTravelCitiesByCountry({});
-      setTravelCitiesByCountryState({});
+    } catch (error) {
+      console.error("Falha ao carregar opções de roteiros do chat:", error);
     } finally {
       setIsLoadingDestinations(false);
     }
@@ -1524,6 +1401,11 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
                     setSelectedCountry(event.target.value);
                     setSelectedState("");
                     setSelectedCity("");
+                    setApiStates([]);
+                    setApiCities([]);
+                    setIsLoadingStates(false);
+                    setIsLoadingCities(false);
+                    setLocationLoadError("");
                   }}
                   disabled={isSending || isLoadingDestinations}
                   className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
@@ -1545,10 +1427,10 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
                     setSelectedState(event.target.value);
                     setSelectedCity("");
                   }}
-                  disabled={isSending || isLoadingDestinations || !selectedCountry}
+                  disabled={isSending || isLoadingDestinations || isLoadingStates || !selectedCountry}
                   className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
                 >
-                  <option value="">Selecione</option>
+                  <option value="">{isLoadingStates ? "Carregando estados..." : "Selecione"}</option>
                   {stateOptions.map((option) => (
                     <option key={`state-${option}`} value={option}>
                       {option}
@@ -1562,10 +1444,10 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
                 <select
                   value={selectedCity}
                   onChange={(event) => setSelectedCity(event.target.value)}
-                  disabled={isSending || isLoadingDestinations || !selectedState}
+                  disabled={isSending || isLoadingDestinations || isLoadingCities || !selectedState}
                   className="h-9 w-full rounded-md border border-gray-300 bg-white px-2 text-sm"
                 >
-                  <option value="">Selecione</option>
+                  <option value="">{isLoadingCities ? "Carregando cidades..." : "Selecione"}</option>
                   {cityOptions.map((option) => (
                     <option key={`city-${option}`} value={option}>
                       {option}
@@ -1573,6 +1455,8 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
                   ))}
                 </select>
               </div>
+
+              {locationLoadError && <p className="text-xs text-red-500">{locationLoadError}</p>}
 
               <div className="space-y-1">
                 <p className="text-xs text-gray-600">Viajantes</p>
