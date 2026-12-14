@@ -760,7 +760,7 @@ export default function Roteiros() {
     }
   }, []);
   const formularioCarregadoRef = useRef(false);
-  const [provedorRoteiroIA, setProvedorRoteiroIA] = useState<"automatico" | "gemini" | "groq" | "openai">("automatico");
+  const [provedorRoteiroIA] = useState<"automatico" | "gemini" | "groq" | "openai">("automatico");
   
   function obterDestinoPrincipalOrcamento(orcBase?: Partial<Orcamento>, preferirEstadoFormulario = false) {
     const hospedagemFonte = hospedagem.length > 0 ? hospedagem : Array.isArray(orcBase?.hospedagem) ? orcBase.hospedagem : [];
@@ -1093,13 +1093,19 @@ export default function Roteiros() {
         completo.voos || [],
     );
     setHospedagem(completo.hospedagem || []);
-    setRoteiro(completo.roteiro || "");
+    const roteiroSalvo = completo.roteiro || "";
+    const roteiroInicial = roteiroSalvo
+      .trimStart()
+      .startsWith("Ocorreu um erro ao tentar gerar o roteiro com a IA.")
+      ? ""
+      : roteiroSalvo;
+    setRoteiro(roteiroInicial);
     setPromptRoteiroIA(typeof completo.promptRoteiroIA === "string" ? completo.promptRoteiroIA : "");
     const dayByDayExistente = Array.isArray(completo.dayByDay) ? completo.dayByDay : [];
     if (dayByDayExistente.length > 0) {
       setDayByDay(dayByDayExistente);
     } else {
-      setDayByDay(extrairDayByDayDoRoteiro(completo.roteiro || ""));
+      setDayByDay(extrairDayByDayDoRoteiro(roteiroInicial));
     }
     setTransporte(completo.transporte || []);
     setRestaurante(completo.restaurante || []);
@@ -2186,20 +2192,6 @@ Clima:`;
                                   <Label htmlFor="roteiro-texto">Roteiro</Label>
                                 </div>
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-                                  <select
-                                    value={provedorRoteiroIA}
-                                    onChange={(e) => {
-                                      const valor = e.target.value as typeof provedorRoteiroIA;
-                                      setProvedorRoteiroIA(valor);
-                                    }}
-                                    className="h-9 w-full rounded-md border border-indigo-300 bg-white px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 sm:w-auto"
-                                    disabled={gerandoRoteiro}
-                                  >
-                                    <option value="automatico">Automático</option>
-                                    <option value="gemini">Gemini</option>
-                                    <option value="groq">Groq</option>
-                                    <option value="openai">OpenAI</option>
-                                  </select>
                                   <Button
                                       type="button"
                                       variant="outline"
