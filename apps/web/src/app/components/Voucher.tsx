@@ -2184,7 +2184,7 @@ Clima:`;
                                     value={promptRoteiroIA}
                                     onChange={(e) => setPromptRoteiroIA(e.target.value)}
                                     placeholder="Ex.: Roteiro contemplativo com visitas a templos antigos, ritmo lento e muitas atividades de meditação."
-                                    className="mt-1 min-h-40 w-full rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    className="mt-1 h-64 w-full resize-none overflow-y-auto rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                 />
                               </div>
                               <div className="mb-2 space-y-2">
