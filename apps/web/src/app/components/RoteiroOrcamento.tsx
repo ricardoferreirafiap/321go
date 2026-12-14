@@ -282,6 +282,31 @@ function limparLinhaRoteiro(linha: string): string {
     .trim();
 }
 
+function ehInicioDeSecaoOcultaDayByDay(linha: string): boolean {
+  const texto = limparLinhaRoteiro(linha)
+    .replace(/^[-*•]\s*/, '')
+    .replace(/^\d+\s*[).:-]\s*/, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  return /^(destaques imperdiveis|dicas praticas)(?:\s*:|$)/.test(texto);
+}
+
+function filtrarAtividadesDayByDay(atividades: any[]): any[] {
+  let ignorandoSecao = false;
+
+  return atividades.filter((atividade) => {
+    const descricao = String(atividade?.descricao || atividade?.atividade || '').trim();
+    if (ehInicioDeSecaoOcultaDayByDay(descricao)) {
+      ignorandoSecao = true;
+      return false;
+    }
+
+    return !ignorandoSecao;
+  });
+}
+
 function normalizarTextoRoteiro(texto: string): string {
   return sanitizarTextoPublico(texto)
     .replace(/\r\n/g, '\n')
@@ -357,26 +382,15 @@ function extrairDiasDoRoteiro(texto: string): DiaRoteiroExibicao[] {
     dias.push(diaAtual);
   };
 
-  const deveIgnorarLinha = (linha: string) => {
-    const texto = limparLinhaRoteiro(linha).toLowerCase();
-    return texto === 'destaques imperdíveis' || texto === 'dicas práticas';
-  };
-
-  const iniciarIgnorandoSecao = (linha: string) => {
-    const texto = limparLinhaRoteiro(linha).toLowerCase();
-    return texto === 'destaques imperdíveis' || texto === 'dicas práticas';
-  };
-
   let ignorandoSecao = false;
 
   for (const linha of linhas) {
     const textoLimpo = limparLinhaRoteiro(linha);
     if (!textoLimpo) {
-      ignorandoSecao = false;
       continue;
     }
 
-    if (deveIgnorarLinha(textoLimpo)) {
+    if (ehInicioDeSecaoOcultaDayByDay(textoLimpo)) {
       ignorandoSecao = true;
       continue;
     }
@@ -390,11 +404,6 @@ function extrairDiasDoRoteiro(texto: string): DiaRoteiroExibicao[] {
       }
 
       ignorandoSecao = false;
-    }
-
-    if (iniciarIgnorandoSecao(textoLimpo)) {
-      ignorandoSecao = true;
-      continue;
     }
 
     const matchDia = textoLimpo.match(/^(dia\s+\d+)(?:\s*[-:–]\s*(.+))?/i);
@@ -483,7 +492,7 @@ function separarSecoesUltimoDia(linhas: string[]): {
 
   for (const linhaOriginal of linhas) {
     const linha = limparLinhaRoteiro(linhaOriginal);
-    const titulo = linha.toLowerCase();
+    const titulo = linha.toLowerCase().replace(/:\s*$/, '').trim();
 
     if (!linha) {
       continue;
@@ -516,6 +525,16 @@ function separarSecoesUltimoDia(linhas: string[]): {
 
 function RenderRoteiroTexto({ texto }: { texto: string }) {
   const { cabecalho, blocos } = extrairBlocosRoteiro(texto);
+  const secoesFinais: SecaoRoteiroFinal[] = [];
+  const blocosPrincipais = blocos.map((bloco, index) => {
+    if (index !== blocos.length - 1) {
+      return bloco;
+    }
+
+    const separado = separarSecoesUltimoDia(bloco.linhas);
+    secoesFinais.push(...separado.secoesFinais);
+    return { ...bloco, linhas: separado.linhasPrincipais };
+  });
   const linhasSoltas = normalizarTextoRoteiro(texto)
     .split('\n')
     .map((linha) => String(linha || '').trim())
@@ -530,17 +549,12 @@ function RenderRoteiroTexto({ texto }: { texto: string }) {
       )}
 
       {blocos.length > 0 ? (
-        <div className="relative pl-5">
-          <div className="absolute left-2.5 top-1 bottom-1 w-px bg-white/15" aria-hidden="true" />
+        <>
+          <div className="relative pl-5">
+            <div className="absolute left-2.5 top-1 bottom-1 w-px bg-white/15" aria-hidden="true" />
 
-          <div className="space-y-5">
-            {blocos.map((bloco, index) => {
-              const ultimoDia = index === blocos.length - 1;
-              const { linhasPrincipais, secoesFinais } = ultimoDia
-                ? separarSecoesUltimoDia(bloco.linhas)
-                : { linhasPrincipais: bloco.linhas, secoesFinais: [] as SecaoRoteiroFinal[] };
-
-              return (
+            <div className="space-y-5">
+              {blocosPrincipais.map((bloco) => (
                 <div key={bloco.id} className="relative">
                   <span className="absolute -left-[2px] top-6 inline-flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#ff8b1f] bg-[#0b0635] shadow-[0_0_0_4px_rgba(255,139,31,0.15)]" aria-hidden="true" />
 
@@ -550,37 +564,37 @@ function RenderRoteiroTexto({ texto }: { texto: string }) {
                     </p>
 
                     <div className="mt-2 space-y-2">
-                      {linhasPrincipais.map((linha, idx) => (
+                      {bloco.linhas.map((linha, idx) => (
                         <p key={`${bloco.id}-${idx}`} className={`text-[14px] leading-7 text-white/82 ${idx === 0 ? 'font-semibold text-white' : ''}`}>
                           {linha}
                         </p>
                       ))}
                     </div>
                   </div>
-
-                  {ultimoDia && secoesFinais.length > 0 && (
-                    <div className="mt-4 space-y-3">
-                      {secoesFinais.map((secao) => (
-                        <div key={`${bloco.id}-${secao.titulo}`} className="rounded-[22px] bg-[#1c1848] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:px-5 sm:py-5">
-                          <p className="text-[13px] font-extrabold uppercase tracking-[0.18em] text-[#ff8b1f]">
-                            {secao.titulo}
-                          </p>
-                          <div className="mt-2 space-y-2">
-                            {secao.linhas.map((linha, idx) => (
-                              <p key={`${secao.titulo}-${idx}`} className={`text-[14px] leading-7 text-white/82 ${idx === 0 ? 'font-semibold text-white' : ''}`}>
-                                {linha}
-                              </p>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
                 </div>
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </div>
+
+          {secoesFinais.length > 0 && (
+            <div className="mt-4 space-y-3">
+              {secoesFinais.map((secao) => (
+                <div key={secao.titulo} className="rounded-[22px] bg-[#1c1848] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:px-5 sm:py-5">
+                  <p className="text-[13px] font-extrabold uppercase tracking-[0.18em] text-[#ff8b1f]">
+                    {secao.titulo}
+                  </p>
+                  <div className="mt-2 space-y-2">
+                    {secao.linhas.map((linha, idx) => (
+                      <p key={`${secao.titulo}-${idx}`} className={`text-[14px] leading-7 text-white/82 ${idx === 0 ? 'font-semibold text-white' : ''}`}>
+                        {linha}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       ) : (
         <div className="rounded-[22px] bg-[#1c1848] px-4 py-5 text-white/80">
           {linhasSoltas.map((linha, index) => (
@@ -1149,7 +1163,7 @@ export default function RoteiroOrcamento() {
           titulo: String(dia.titulo || `Dia ${idx + 1}`).trim(),
           data: dia.data,
           atividades: Array.isArray(dia.atividades)
-            ? dia.atividades.map((atividade: any, atividadeIdx: number) => ({
+            ? filtrarAtividadesDayByDay(dia.atividades).map((atividade: any, atividadeIdx: number) => ({
                 id: atividade.id ?? atividadeIdx + 1,
                 hora: atividade.hora,
                 descricao: String(atividade.descricao || atividade.atividade || '').trim(),
@@ -1373,7 +1387,7 @@ export default function RoteiroOrcamento() {
         titulo: String(dia.titulo || `Dia ${idx + 1}`).trim(),
         data: dia.data,
         atividades: Array.isArray(dia.atividades)
-          ? dia.atividades.map((atividade: any, atividadeIdx: number) => ({
+          ? filtrarAtividadesDayByDay(dia.atividades).map((atividade: any, atividadeIdx: number) => ({
               id: atividade.id ?? atividadeIdx + 1,
               hora: atividade.hora,
               descricao: String(atividade.descricao || atividade.atividade || '').trim(),
