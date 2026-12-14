@@ -677,7 +677,11 @@ function formatarMoeda(v: number) {
 
 function formatarDataCurta(data?: string | null) {
   if (!data) return "Nao informado";
-  const date = new Date(`${data}T00:00:00`);
+  const valor = data.trim();
+  const dataIso = valor.match(/^(\d{4}-\d{2}-\d{2})/)?.[1];
+  const dataBr = valor.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  const dataNormalizada = dataIso || (dataBr ? `${dataBr[3]}-${dataBr[2]}-${dataBr[1]}` : valor);
+  const date = new Date(`${dataNormalizada}T00:00:00`);
   if (Number.isNaN(date.getTime())) return "Nao informado";
   return date.toLocaleDateString("pt-BR");
 }
@@ -1211,13 +1215,18 @@ export default function RoteiroOrcamento() {
     .map((item) => obterImagemPublicaSegura(item?.foto))
     .find(Boolean) || "";
 
-  // Data de check-in/checkout: primeiro tenta da hospedagem direta, depois dos pacotes
+  // Usa as datas dos trechos de voo nos campos principais e mantém hospedagem como fallback.
   const dataCheckinHospedagem = orc.hospedagem && orc.hospedagem.length > 0 ? orc.hospedagem[0].checkin : null;
   const dataCheckoutHospedagem = orc.hospedagem && orc.hospedagem.length > 0 ? orc.hospedagem[0].checkout : null;
   const dataCheckinPacote = pacoteComHospedagem?.hospedagemCheckin || null;
   const dataCheckoutPacote = pacoteComHospedagem?.hospedagemCheckout || null;
-  const dataCheckinPrincipal = dataCheckinHospedagem || dataCheckinPacote || null;
-  const dataCheckoutPrincipal = dataCheckoutHospedagem || dataCheckoutPacote || null;
+  const dataTrechoIdaPacote = (orc.pacotes || []).find((p) => p.dataIda?.trim())?.dataIda || null;
+  const dataTrechoVoltaPacote = (orc.pacotes || []).find((p) => p.dataVolta?.trim())?.dataVolta || null;
+  const vooIda = orc.voos?.find((voo) => voo.tipoTrecho === "IDA") || orc.voos?.[0];
+  const vooVolta = orc.voos?.find((voo) => voo.tipoTrecho === "VOLTA") ||
+    (orc.voos && orc.voos.length > 1 ? orc.voos[orc.voos.length - 1] : undefined);
+  const dataCheckinPrincipal = dataTrechoIdaPacote || vooIda?.data || dataCheckinHospedagem || dataCheckinPacote || null;
+  const dataCheckoutPrincipal = dataTrechoVoltaPacote || vooVolta?.data || dataCheckoutHospedagem || dataCheckoutPacote || null;
   console.log('[RoteiroOrcamento] hospedagem raw:', JSON.stringify(orc.hospedagem?.[0] || null));
   console.log('[RoteiroOrcamento] checkin/checkout:', { dataCheckinHospedagem, dataCheckoutHospedagem, dataCheckinPacote, dataCheckoutPacote, dataCheckinPrincipal, dataCheckoutPrincipal });
   // Fallback: busca data em qualquer pacote (dataIda, dataVolta, hospedagemCheckin)
