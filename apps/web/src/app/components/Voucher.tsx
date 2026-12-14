@@ -2519,7 +2519,7 @@ Clima:`;
             </button>
           </div>
           {!cardsResumoMinimizados && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
               <Card
                 onClick={() => setFiltroStatusViagemCard("TODAS")}
                 className={`w-full p-3 sm:p-4 flex flex-col items-center justify-center gap-1 cursor-pointer transition-all hover:shadow-md ${filtroStatusViagemCard === "TODAS" ? "ring-2 ring-indigo-500 bg-indigo-50" : ""}`}
@@ -2579,6 +2579,14 @@ Clima:`;
         )}
 
         {/* Lista de orçamentos */}
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-gray-800 sm:text-base">Roteiros</h2>
+          <span className="text-xs text-gray-500">
+            {filtrados.length === lista.length
+              ? `${filtrados.length} ${filtrados.length === 1 ? "roteiro" : "roteiros"}`
+              : `${filtrados.length} de ${lista.length} roteiros`}
+          </span>
+        </div>
         <div className="space-y-3">
           {!carregando && filtrados.length === 0 && (
               <Card className="py-12 text-center text-gray-400">
@@ -2596,13 +2604,17 @@ Clima:`;
                 <Card key={orc.id} className="overflow-hidden">
                   {/* Linha principal */}
                   <div className="p-3 sm:p-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 gap-y-2 sm:flex sm:items-center">
                       <div className="h-9 w-9 rounded-lg bg-indigo-100 flex items-center justify-center flex-shrink-0">
                         <FileText className="w-4 h-4 text-indigo-600" />
                       </div>
 
                       <div className="min-w-0 flex-1">
+                        <p className="mb-0.5 text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                          Roteiro {orc.numero}
+                        </p>
                         <p className="truncate text-sm font-semibold leading-tight text-gray-900 sm:text-base">{orc.cliente}</p>
+                        {orc.email && <p className="mt-0.5 truncate text-xs text-gray-500 sm:hidden">{orc.email}</p>}
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           {destinoResumo && <span className="flex items-center gap-1 text-xs text-gray-500"><MapPin className="w-3 h-3" />{destinoResumo}</span>}
                           {orc.statusViagem && (() => { const cfgV = statusViagemConfig[orc.statusViagem] || { bg: "bg-slate-100", cor: "text-slate-600" }; return <Badge className={`${cfgV.bg} ${cfgV.cor} hover:${cfgV.bg} text-xs`}>{orc.statusViagem}</Badge>; })()}
@@ -2617,22 +2629,27 @@ Clima:`;
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-0.5 self-end sm:self-auto">
-                        <button onClick={() => void abrirEdicao(orc)} title="Editar" className="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"><Edit2 className="w-4 h-4" /></button>
-                        <button onClick={() => gerarRoteiro(orc)} title="Roteiro" className="p-2 rounded-lg text-green-600 hover:bg-green-50 transition-colors"><MapPin className="w-4 h-4" /></button>
+                      <div className="col-span-2 flex items-center justify-between gap-1 border-t border-gray-100 pt-1 sm:col-span-1 sm:justify-end sm:border-0 sm:pt-0 sm:self-auto">
+                        <button type="button" onClick={() => void abrirEdicao(orc)} title="Editar" aria-label={`Editar roteiro de ${orc.cliente}`} className="flex h-11 items-center justify-center gap-1 rounded-lg px-2 text-blue-600 hover:bg-blue-50 transition-colors sm:h-9 sm:w-9 sm:px-0"><Edit2 className="w-4 h-4" /><span className="text-xs font-medium sm:hidden">Editar</span></button>
+                        <button type="button" onClick={() => gerarRoteiro(orc)} title="Roteiro" aria-label={`Abrir roteiro de ${orc.cliente}`} className="flex h-11 items-center justify-center gap-1 rounded-lg px-2 text-green-600 hover:bg-green-50 transition-colors sm:h-9 sm:w-9 sm:px-0"><MapPin className="w-4 h-4" /><span className="text-xs font-medium sm:hidden">Roteiro</span></button>
                         <button
+                          type="button"
                           onClick={() => toggleFavorito(orc.id)}
                           title={favoritos.includes(orc.id) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
-                          className={`p-2 rounded-lg transition-colors ${favoritos.includes(orc.id) ? 'text-yellow-400 hover:text-yellow-500' : 'text-gray-300 hover:text-yellow-400'}`}
+                          aria-label={favoritos.includes(orc.id) ? `Remover ${orc.cliente} dos favoritos` : `Adicionar ${orc.cliente} aos favoritos`}
+                          className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors sm:h-9 sm:w-9 ${favoritos.includes(orc.id) ? 'text-yellow-400 hover:text-yellow-500' : 'text-gray-300 hover:text-yellow-400'}`}
                         >
                           <Star className={`w-4 h-4 ${favoritos.includes(orc.id) ? 'fill-yellow-400' : ''}`} />
                         </button>
                         <button
+                          type="button"
                           onClick={() => toggleExpandir(orc.id)}
-                          className="p-2 rounded-lg text-gray-400 hover:bg-gray-100 transition-colors"
+                          className="flex h-11 w-11 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 transition-colors sm:h-9 sm:w-9"
                           title={expandido ? "Recolher" : "Ver detalhes"}
+                          aria-label={expandido ? `Recolher roteiro de ${orc.cliente}` : `Ver detalhes do roteiro de ${orc.cliente}`}
                         >
                           {expandido ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          <span className="text-xs font-medium sm:hidden">{expandido ? "Fechar" : "Detalhes"}</span>
                         </button>
                       </div>
                     </div>
