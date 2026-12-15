@@ -8,7 +8,11 @@ export class WonderfulConversationRequestDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(12000)
+  historico?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(120)
   source?: string;
 }
-

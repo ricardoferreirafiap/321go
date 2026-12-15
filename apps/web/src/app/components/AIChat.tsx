@@ -52,7 +52,7 @@ type SelectedRoteiro = {
   linkRelative: string;
   linkAbsolute: string;
 };
-type ConversationTopic = "Fazer Roteiro";
+type ConversationTopic = "Conversar com agente" | "Fazer Roteiro";
 type DestinationOption = {
   value: string;
   group: "País" | "Estado" | "Cidade" | "Roteiros";
@@ -164,7 +164,7 @@ const destinationBaseOptions: DestinationOption[] = [
   ...topDestinationCities.map(({ country, state, city }) => ({ value: city, group: "Cidade" as const, country, state })),
 ];
 
-const conversationTopics: ConversationTopic[] = ["Fazer Roteiro"];
+const conversationTopics: ConversationTopic[] = ["Conversar com agente", "Fazer Roteiro"];
 const passengerProfileOptions: PassengerProfile[] = ["Casal", "Família", "Sozinho", "Comercial"];
 const budgetRangeOptions: BudgetRange[] = ["Econômica", "Intermediária", "Premium"];
 const travelFocusPresetOptions: TravelFocusPreset[] = ["Compras", "Gastronomia", "Passeios", "Digitar manualmente"];
@@ -839,9 +839,15 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setIsSending(true);
 
     try {
+      const history = nextMessages
+        .slice(0, -1)
+        .filter((message) => message.includeInContext !== false)
+        .slice(-12)
+        .map((message) => `${message.sender === "user" ? "Viajante" : "Agente"}: ${message.text}`)
+        .join("\n");
       const { reply } = isItineraryRequest
         ? await enviarRoteiroIA(trimmedInput, "web:ai-chat:roteiro")
-        : await enviarMensagemIAConversacional(trimmedInput, "web:ai-chat");
+        : await enviarMensagemIAConversacional(trimmedInput, "web:ai-chat", history);
       const sanitizedReply = sanitizeAiReply(reply);
       setMessages((prev) => [...prev, { sender: "ai", text: sanitizedReply || reply }]);
     } catch (error) {
@@ -880,6 +886,11 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
 
   const handleConversationTopicSelect = async (topic: ConversationTopic) => {
     if (isSending) {
+      return;
+    }
+
+    if (topic === "Conversar com agente") {
+      await sendMessage("Quero conversar sobre uma viagem e entender minhas opções.");
       return;
     }
 
@@ -1830,7 +1841,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
                   size="sm"
                   className={`${optionButtonClass} bg-blue-600 hover:bg-blue-700`}
                   onClick={() => {
-                    void handleConversationTopicSelect("Fazer Roteiro");
+                    void sendMessage("Quero estimar os custos da viagem considerando o contexto da conversa.");
                   }}
                   disabled={isSending || isLoadingDestinations}
                 >

@@ -152,14 +152,16 @@ export function enviarMensagemIA(
   });
 }
 
-export function enviarMensagemIAConversacional(mensagem: string, source?: string) {
+export function enviarMensagemIAConversacional(mensagem: string, source?: string, historico?: string) {
   const normalizedMessage = String(mensagem || "").trim();
   const normalizedSource = String(source || "").trim();
+  const normalizedHistory = String(historico || "").trim().slice(-12000);
 
   return request<AIConversationalResponse>("/ai/wonderful/conversacional", {
     method: "POST",
     body: JSON.stringify({
       mensagem: normalizedMessage,
+      ...(normalizedHistory ? { historico: normalizedHistory } : {}),
       ...(normalizedSource ? { source: normalizedSource } : {}),
     }),
   });

@@ -13,6 +13,7 @@ exports.WonderfulConversationRequestDto = void 0;
 const class_validator_1 = require("class-validator");
 class WonderfulConversationRequestDto {
     mensagem;
+    historico;
     source;
 }
 exports.WonderfulConversationRequestDto = WonderfulConversationRequestDto;
@@ -22,6 +23,12 @@ __decorate([
     (0, class_validator_1.MaxLength)(2000),
     __metadata("design:type", String)
 ], WonderfulConversationRequestDto.prototype, "mensagem", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(12000),
+    __metadata("design:type", String)
+], WonderfulConversationRequestDto.prototype, "historico", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),

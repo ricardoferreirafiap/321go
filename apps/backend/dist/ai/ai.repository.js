@@ -204,6 +204,15 @@ let AiRepository = class AiRepository {
                 ...(payloadSource ? { source: payloadSource } : {}),
             };
         }
+        if (payloadSource.includes('ai-chat') && !payloadSource.includes('roteiro')) {
+            return {
+                tipoSolicitacao: 'conversa_viagem',
+                mensagem: this.extractLineValue(promptSource, /MENSAGEM_DO_USUARIO:\s*([\s\S]*?)(?:\nFORMATO_DE_RESPOSTA:|$)/i) || promptSource,
+                contexto: promptSource,
+                prompt: promptSource,
+                ...(payloadSource ? { source: payloadSource } : {}),
+            };
+        }
         if (this.isStructuredTravelRequestPrompt(promptSource)) {
             const missingFields = this.getStructuredTravelMissingFields(promptSource);
             if (missingFields.length) {
