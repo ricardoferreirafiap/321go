@@ -1818,7 +1818,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                           win?.document.write(
                             exp.voucherTipo === "pdf"
                               ? `<iframe src="${exp.voucher}" style="width:100%;height:100%;border:none;"></iframe>`
-                              : `<img src="${exp.voucher}" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
+                              : `<img src="${exp.voucher}" alt="Voucher anexado" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
                           );
                         }
                       }} className="text-xs text-indigo-600 hover:text-indigo-800 underline">
