@@ -26,9 +26,25 @@ let OrcamentosService = class OrcamentosService {
         const parsed = new Date(value);
         return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
     }
-    isSchemaDriftError(error) {
-        return (error instanceof client_1.Prisma.PrismaClientKnownRequestError &&
-            (error.code === 'P2021' || error.code === 'P2022'));
+    async withDocumentosExperienciasFallback(find) {
+        try {
+            return await find(true);
+        }
+        catch (error) {
+            if (!(error instanceof client_1.Prisma.PrismaClientKnownRequestError) ||
+                error.code !== 'P2022') {
+                throw error;
+            }
+            return find(false);
+        }
+    }
+    throwIfAttachmentColumnMissing(error, attachmentsWereSent) {
+        if (attachmentsWereSent &&
+            error instanceof client_1.Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2022' &&
+            `${error.message} ${JSON.stringify(error.meta ?? {})}`.includes('documentos_experiencias')) {
+            throw new common_1.ServiceUnavailableException('O banco ainda não está preparado para salvar os anexos de experiências. Aplique a migration 20261216000000_add_experiencias_documentos.');
+        }
     }
     toResponse(item) {
         return {
@@ -58,6 +74,7 @@ let OrcamentosService = class OrcamentosService {
             transporte: Array.isArray(item.transporte) ? item.transporte : [],
             restaurante: Array.isArray(item.restaurante) ? item.restaurante : [],
             experiencias: Array.isArray(item.experiencias) ? item.experiencias : [],
+            documentosExperiencias: Array.isArray(item.documentosExperiencias) ? item.documentosExperiencias : [],
             seguro: Array.isArray(item.seguro) ? item.seguro : [],
             observacoes: item.observacoes ?? '',
         };
@@ -75,6 +92,10 @@ let OrcamentosService = class OrcamentosService {
         };
         const compactArray = (value, compacto) => Array.isArray(value) ? value.map((entry) => compacto(clone(entry))) : [];
         const response = this.toResponse(item);
+        response.documentosExperiencias = response.documentosExperiencias.map((documento) => ({
+            ...documento,
+            arquivo: undefined,
+        }));
         response.pacotes = compactArray(response.pacotes, (pacote) => {
             delete pacote.voucher;
             delete pacote.arquivo;
@@ -111,33 +132,27 @@ let OrcamentosService = class OrcamentosService {
         return response;
     }
     async findAll() {
-        try {
-            const itens = await this.orcamentosRepository.findAll();
-            return itens.map((item) => this.toListResponse(item));
-        }
-        catch (error) {
-            if (this.isSchemaDriftError(error)) {
-                return [];
-            }
-            throw error;
-        }
+        const itens = await this.withDocumentosExperienciasFallback((includeDocumentos) => this.orcamentosRepository.findAll(includeDocumentos));
+        return itens.map((item) => this.toListResponse(item));
     }
     async findOne(id) {
-        const item = await this.orcamentosRepository.findOne(id);
+        const item = await this.withDocumentosExperienciasFallback((includeDocumentos) => this.orcamentosRepository.findOne(id, includeDocumentos));
         if (!item) {
             throw new common_1.NotFoundException('Orçamento não encontrado');
         }
         return this.toResponse(item);
     }
     async findByNumero(numero) {
-        const item = await this.orcamentosRepository.findByNumero(String(numero || '').trim());
+        const normalizedNumero = String(numero || '').trim();
+        const item = await this.withDocumentosExperienciasFallback((includeDocumentos) => this.orcamentosRepository.findByNumero(normalizedNumero, includeDocumentos));
         if (!item) {
             throw new common_1.NotFoundException('Orçamento não encontrado');
         }
         return this.toResponse(item);
     }
     async findByPublicToken(publicToken) {
-        const item = await this.orcamentosRepository.findByPublicToken(String(publicToken || '').trim());
+        const normalizedPublicToken = String(publicToken || '').trim();
+        const item = await this.withDocumentosExperienciasFallback((includeDocumentos) => this.orcamentosRepository.findByPublicToken(normalizedPublicToken, includeDocumentos));
         if (!item) {
             throw new common_1.NotFoundException('Orçamento não encontrado');
         }
@@ -168,11 +183,12 @@ let OrcamentosService = class OrcamentosService {
             if (error instanceof client_1.Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
                 throw new common_1.ConflictException('Já existe um orçamento com este número/token.');
             }
+            this.throwIfAttachmentColumnMissing(error, dto.documentosExperiencias !== undefined);
             throw error;
         }
     }
     async update(id, dto) {
-        const exists = await this.orcamentosRepository.findOne(id);
+        const exists = await this.withDocumentosExperienciasFallback((includeDocumentos) => this.orcamentosRepository.findOne(id, includeDocumentos));
         if (!exists) {
             throw new common_1.NotFoundException('Orçamento não encontrado');
         }
@@ -200,6 +216,7 @@ let OrcamentosService = class OrcamentosService {
             if (error instanceof client_1.Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
                 throw new common_1.ConflictException('Já existe um orçamento com este número/token.');
             }
+            this.throwIfAttachmentColumnMissing(error, dto.documentosExperiencias !== undefined);
             throw error;
         }
     }

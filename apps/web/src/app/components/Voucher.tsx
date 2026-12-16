@@ -25,6 +25,7 @@ import {
   buscarOrcamentoPorId,
   criarOrcamento,
   listarOrcamentos,
+  type DocumentoExperiencia,
   type ItemOrc,
   type Orcamento,
   type OrcamentoPayload,
@@ -685,6 +686,8 @@ export default function Roteiros() {
   const [promptRoteiroIA, setPromptRoteiroIA] = useState("");
   const [restaurante, setRestaurante] = useState<any[]>([]);
   const [experiencias, setExperiencias] = useState<any[]>([]);
+  const [documentosExperiencias, setDocumentosExperiencias] = useState<DocumentoExperiencia[]>([]);
+  const [documentosExperienciasAlterados, setDocumentosExperienciasAlterados] = useState(false);
   const [funcionariosAtivos, setFuncionariosAtivos] = useState<Funcionario[]>([]);
   const [clientesAtivos, setClientesAtivos] = useState<Cliente[]>([]);
   const [fornecedoresAtivos, setFornecedoresAtivos] = useState<Fornecedor[]>([]);
@@ -1052,6 +1055,8 @@ export default function Roteiros() {
     setTransporte([]);
     setRestaurante([]);
     setExperiencias([]);
+    setDocumentosExperiencias([]);
+    setDocumentosExperienciasAlterados(false);
     setDadosClienteMinimizados(false);
     setPerfilViagemSelecionado([]);
     setPromptPerfilViagemIA("");
@@ -1110,6 +1115,8 @@ export default function Roteiros() {
     setTransporte(completo.transporte || []);
     setRestaurante(completo.restaurante || []);
     setExperiencias(completo.experiencias || []);
+    setDocumentosExperiencias(completo.documentosExperiencias || []);
+    setDocumentosExperienciasAlterados(false);
     setDadosClienteMinimizados(false);
     setPerfilViagemSelecionado(Array.isArray(completo.perfilViagem) ? completo.perfilViagem.filter((item) => typeof item === "string") : []);
     setPromptPerfilViagemIA(typeof completo.promptPerfilViagemIA === "string" ? completo.promptPerfilViagemIA : "");
@@ -1306,6 +1313,7 @@ export default function Roteiros() {
       transporte: transporte.length > 0 ? transporte : undefined,
       restaurante: restaurante.length > 0 ? restaurante : undefined,
       experiencias: experiencias.length > 0 ? experiencias : undefined,
+      documentosExperiencias: documentosExperienciasAlterados ? documentosExperiencias : undefined,
       perfilViagem: perfilViagemSelecionado,
       promptPerfilViagemIA: promptPerfilViagemIA.trim(),
     };
@@ -1316,6 +1324,7 @@ export default function Roteiros() {
         setEditando(atualizado);
         setLista((prev) => prev.map((item) => (item.id === atualizado.id ? atualizado : item)));
         void carregarOrcamentos();
+        setDocumentosExperienciasAlterados(false);
         setHouveAlteracoes(false);
         if (sairAposSalvar) voltar();
         return editando.id;
@@ -1336,6 +1345,7 @@ export default function Roteiros() {
       if (!sairAposSalvar) {
         setEditando(criado);
       }
+      setDocumentosExperienciasAlterados(false);
       setHouveAlteracoes(false);
       if (sairAposSalvar) voltar();
       return criado.id;
@@ -2226,7 +2236,18 @@ Clima:`;
                         )}
 
                         {section === 'Experiências' && (
-                            <ExperienciasForm experiencias={experiencias} onExperienciasChange={setExperiencias} mostrarTotal={false} />
+                            <ExperienciasForm
+                              experiencias={experiencias}
+                              onExperienciasChange={setExperiencias}
+                              documentosExperiencias={documentosExperiencias}
+                              onDocumentosExperienciasChange={(documentos) => {
+                                setDocumentosExperiencias(documentos);
+                                setDocumentosExperienciasAlterados(true);
+                                setHouveAlteracoes(true);
+                              }}
+                              mostrarTotal={false}
+                              ocultarSelecaoIA
+                            />
                         )}
                       </div>
                     </>

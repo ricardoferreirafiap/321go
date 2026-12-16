@@ -99,6 +99,10 @@ export class CreateOrcamentoDto {
 
   @IsOptional()
   @IsArray()
+  documentosExperiencias?: unknown[];
+
+  @IsOptional()
+  @IsArray()
   seguro?: unknown[];
 
   @IsOptional()
@@ -127,4 +131,3 @@ export class CreateOrcamentoDto {
   @Min(1)
   parcelas?: number;
 }
-

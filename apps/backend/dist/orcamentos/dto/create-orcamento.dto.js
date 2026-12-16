@@ -33,6 +33,7 @@ class CreateOrcamentoDto {
     transporte;
     restaurante;
     experiencias;
+    documentosExperiencias;
     seguro;
     promptPerfilViagemIA;
     publicToken;
@@ -149,6 +150,11 @@ __decorate([
     (0, class_validator_1.IsArray)(),
     __metadata("design:type", Array)
 ], CreateOrcamentoDto.prototype, "experiencias", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsArray)(),
+    __metadata("design:type", Array)
+], CreateOrcamentoDto.prototype, "documentosExperiencias", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsArray)(),

@@ -67,3 +67,6 @@ Configure no ambiente do backend:
 - `WONDERFUL_TIMEOUT_MS_EXPERIENCES`: timeout para chamadas de experiencias.
 - `WONDERFUL_POLL_INTERVAL_MS_VOUCHER`: intervalo de polling para chamadas de voucher/analise de documento.
 - `WONDERFUL_TIMEOUT_MS_VOUCHER`: timeout para chamadas de voucher/analise de documento.
+
+Para persistir anexos da seção **Vouchers / Ingressos** das experiências, aplique a migration
+`20261216000000_add_experiencias_documentos` no banco antes de anexar novos arquivos.

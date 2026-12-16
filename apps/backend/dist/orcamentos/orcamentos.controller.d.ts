@@ -32,6 +32,7 @@ export declare class OrcamentosController {
         transporte: unknown[];
         restaurante: unknown[];
         experiencias: unknown[];
+        documentosExperiencias: unknown[];
         seguro: unknown[];
         observacoes: string;
     }[]>;
@@ -62,6 +63,7 @@ export declare class OrcamentosController {
         transporte: unknown[];
         restaurante: unknown[];
         experiencias: unknown[];
+        documentosExperiencias: unknown[];
         seguro: unknown[];
         observacoes: string;
     }>;
@@ -92,6 +94,7 @@ export declare class OrcamentosController {
         transporte: unknown[];
         restaurante: unknown[];
         experiencias: unknown[];
+        documentosExperiencias: unknown[];
         seguro: unknown[];
         observacoes: string;
     }>;
@@ -122,6 +125,7 @@ export declare class OrcamentosController {
         transporte: unknown[];
         restaurante: unknown[];
         experiencias: unknown[];
+        documentosExperiencias: unknown[];
         seguro: unknown[];
         observacoes: string;
     }>;
@@ -152,6 +156,7 @@ export declare class OrcamentosController {
         transporte: unknown[];
         restaurante: unknown[];
         experiencias: unknown[];
+        documentosExperiencias: unknown[];
         seguro: unknown[];
         observacoes: string;
     }>;
@@ -182,6 +187,7 @@ export declare class OrcamentosController {
         transporte: unknown[];
         restaurante: unknown[];
         experiencias: unknown[];
+        documentosExperiencias: unknown[];
         seguro: unknown[];
         observacoes: string;
     }>;

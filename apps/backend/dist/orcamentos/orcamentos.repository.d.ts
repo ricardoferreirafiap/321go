@@ -7,9 +7,10 @@ export declare class OrcamentosRepository {
     constructor(prisma: PrismaService);
     private readonly passageirosSelect;
     private readonly baseReadSelect;
+    private getReadSelect;
     private toJsonCreateValue;
     private toJsonUpdateValue;
-    findAll(): Prisma.PrismaPromise<{
+    findAll(includeDocumentosExperiencias?: boolean): Prisma.PrismaPromise<{
         cliente: string;
         formaPagamento: string;
         parcelas: number;
@@ -41,7 +42,7 @@ export declare class OrcamentosRepository {
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }[]>;
-    findOne(id: number): Prisma.Prisma__OrcamentoClient<{
+    findOne(id: number, includeDocumentosExperiencias?: boolean): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
         formaPagamento: string;
         parcelas: number;
@@ -73,7 +74,7 @@ export declare class OrcamentosRepository {
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
-    findByNumero(numero: string): Prisma.Prisma__OrcamentoClient<{
+    findByNumero(numero: string, includeDocumentosExperiencias?: boolean): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
         formaPagamento: string;
         parcelas: number;
@@ -105,7 +106,7 @@ export declare class OrcamentosRepository {
         promptRoteiroIa: string;
         promptPerfilIa: string;
     }, null, import("@prisma/client/runtime/client").DefaultArgs, Prisma.PrismaClientOptions>;
-    findByPublicToken(publicToken: string): Prisma.Prisma__OrcamentoClient<{
+    findByPublicToken(publicToken: string, includeDocumentosExperiencias?: boolean): Prisma.Prisma__OrcamentoClient<{
         cliente: string;
         formaPagamento: string;
         parcelas: number;
@@ -162,6 +163,7 @@ export declare class OrcamentosRepository {
         transporte: Prisma.JsonValue;
         restaurante: Prisma.JsonValue;
         experiencias: Prisma.JsonValue;
+        documentosExperiencias: Prisma.JsonValue;
         seguro: Prisma.JsonValue;
         publicToken: string | null;
         perfilViagem: Prisma.JsonValue;
@@ -194,6 +196,7 @@ export declare class OrcamentosRepository {
         transporte: Prisma.JsonValue;
         restaurante: Prisma.JsonValue;
         experiencias: Prisma.JsonValue;
+        documentosExperiencias: Prisma.JsonValue;
         seguro: Prisma.JsonValue;
         publicToken: string | null;
         perfilViagem: Prisma.JsonValue;

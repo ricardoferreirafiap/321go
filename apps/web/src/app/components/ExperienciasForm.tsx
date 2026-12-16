@@ -22,20 +22,13 @@ import {
 } from "lucide-react";
 import { buscarExperienciasDestino } from "../data/destinationsApi";
 import { enviarMensagemIA } from "../data/aiChatApi";
+import type { DocumentoExperiencia } from "../data/orcamentosApi";
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.mjs",
   import.meta.url
 ).toString();
-
-interface DocExperiencia {
-  id: number;
-  nome: string;
-  tipo: string;
-  arquivo: string;
-  analise?: string;
-}
 
 interface Experiencia {
   id: number;
@@ -69,7 +62,10 @@ interface Experiencia {
 interface ExperienciasFormProps {
   experiencias: Experiencia[];
   onExperienciasChange: (experiencias: Experiencia[]) => void;
+  documentosExperiencias?: DocumentoExperiencia[];
+  onDocumentosExperienciasChange?: (documentos: DocumentoExperiencia[]) => void;
   mostrarTotal?: boolean;
+  ocultarSelecaoIA?: boolean;
 }
 
 const tiposExperiencia = [
@@ -236,7 +232,10 @@ type BuscaExperienciaCacheMap = Record<string, {
 export default function ExperienciasForm({
   experiencias,
   onExperienciasChange,
+  documentosExperiencias: documentosExternos,
+  onDocumentosExperienciasChange,
   mostrarTotal = true,
+  ocultarSelecaoIA = false,
 }: ExperienciasFormProps) {
   const normalizarTextoBusca = (valor: unknown): string =>
     String(valor || "")
@@ -388,7 +387,15 @@ export default function ExperienciasForm({
   const formManualRef = useRef<HTMLDivElement>(null);
 
   // documentos para análise IA
-  const [documentos, setDocumentos] = useState<DocExperiencia[]>([]);
+  const [documentosLocais, setDocumentosLocais] = useState<DocumentoExperiencia[]>([]);
+  const documentos = documentosExternos ?? documentosLocais;
+  const atualizarDocumentos = (novos: DocumentoExperiencia[]) => {
+    if (onDocumentosExperienciasChange) {
+      onDocumentosExperienciasChange(novos);
+    } else {
+      setDocumentosLocais(novos);
+    }
+  };
   const [analisandoIA, setAnalisandoIA] = useState(false);
   const [provedorIA, setProvedorIA] = useState<
     "automatico" | "openai" | "groq" | "gemini" | "wonderful"
@@ -441,17 +448,13 @@ export default function ExperienciasForm({
     );
   };
 
-  useEffect(() => {
-    setVouchersMinimizado(documentos.length > 0);
-  }, [documentos.length]);
-
   // ─── upload documentos ────────────────────────────────────────────────────
   async function handleDocUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivos = Array.from(e.target.files ?? []);
     if (!arquivos.length) return;
     const novos = await Promise.all(
       arquivos.map((arquivo) =>
-        new Promise<DocExperiencia>((resolve, reject) => {
+        new Promise<DocumentoExperiencia>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve({
             id: Date.now() + Math.floor(Math.random() * 10000),
@@ -463,12 +466,12 @@ export default function ExperienciasForm({
         })
       )
     );
-    setDocumentos((prev) => [...prev, ...novos]);
+    atualizarDocumentos([...documentos, ...novos]);
     e.target.value = "";
   }
 
   function removerDocumento(id: number) {
-    setDocumentos((prev) => prev.filter((d) => d.id !== id));
+    atualizarDocumentos(documentos.filter((d) => d.id !== id));
   }
 
   // ─── análise IA ──────────────────────────────────────────────────────────
@@ -599,7 +602,7 @@ ${!temConteudo ? "- O conteúdo do arquivo não pôde ser lido; baseie a anális
       })
     );
 
-    setDocumentos(novasAnalises);
+    atualizarDocumentos(novasAnalises);
     setAnalisandoIA(false);
   }
 
@@ -1273,20 +1276,22 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                 <Sparkles className={`w-4 h-4 ${analisandoIA ? "animate-spin" : ""}`} />
                 {analisandoIA ? "Analisando..." : "Analisar com IA"}
               </Button>
-              <select value={provedorIA}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (["automatico","openai","groq","gemini","wonderful"].includes(v))
-                    setProvedorIA(v as typeof provedorIA);
-                }}
-                disabled={analisandoIA}
-                className="h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring">
-                <option value="automatico">Automático</option>
-                <option value="groq">Groq</option>
-                <option value="openai">OpenAI</option>
-                <option value="gemini">Gemini</option>
-                <option value="wonderful">Wonderful</option>
-              </select>
+              {!ocultarSelecaoIA && (
+                <select value={provedorIA}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (["automatico","openai","groq","gemini","wonderful"].includes(v))
+                      setProvedorIA(v as typeof provedorIA);
+                  }}
+                  disabled={analisandoIA}
+                  className="h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring">
+                  <option value="automatico">Automático</option>
+                  <option value="groq">Groq</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="gemini">Gemini</option>
+                  <option value="wonderful">Wonderful</option>
+                </select>
+              )}
 
               {hasRelatorio && (
                 <Button type="button" variant="outline" size="sm"

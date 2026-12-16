@@ -53,7 +53,15 @@ let OrcamentosRepository = class OrcamentosRepository {
         publicToken: true,
         criadoEm: true,
         atualizadoEm: true,
+        documentosExperiencias: true,
     };
+    getReadSelect(includeDocumentosExperiencias = true) {
+        if (includeDocumentosExperiencias) {
+            return this.baseReadSelect;
+        }
+        const { documentosExperiencias: _documentosExperiencias, ...select } = this.baseReadSelect;
+        return select;
+    }
     toJsonCreateValue(value) {
         return (value ?? []);
     }
@@ -63,27 +71,27 @@ let OrcamentosRepository = class OrcamentosRepository {
         }
         return value;
     }
-    findAll() {
+    findAll(includeDocumentosExperiencias = false) {
         return this.prisma.orcamento.findMany({
-            select: this.baseReadSelect,
+            select: this.getReadSelect(includeDocumentosExperiencias),
             orderBy: { criadoEm: 'desc' },
         });
     }
-    findOne(id) {
+    findOne(id, includeDocumentosExperiencias = false) {
         return this.prisma.orcamento.findUnique({
-            select: this.baseReadSelect,
+            select: this.getReadSelect(includeDocumentosExperiencias),
             where: { id: BigInt(id) },
         });
     }
-    findByNumero(numero) {
+    findByNumero(numero, includeDocumentosExperiencias = false) {
         return this.prisma.orcamento.findUnique({
-            select: this.baseReadSelect,
+            select: this.getReadSelect(includeDocumentosExperiencias),
             where: { numero },
         });
     }
-    findByPublicToken(publicToken) {
+    findByPublicToken(publicToken, includeDocumentosExperiencias = false) {
         return this.prisma.orcamento.findFirst({
-            select: this.baseReadSelect,
+            select: this.getReadSelect(includeDocumentosExperiencias),
             where: { publicToken },
         });
     }
@@ -110,6 +118,9 @@ let OrcamentosRepository = class OrcamentosRepository {
                 transporte: this.toJsonCreateValue(dto.transporte),
                 restaurante: this.toJsonCreateValue(dto.restaurante),
                 experiencias: this.toJsonCreateValue(dto.experiencias),
+                ...(dto.documentosExperiencias === undefined
+                    ? {}
+                    : { documentosExperiencias: this.toJsonCreateValue(dto.documentosExperiencias) }),
                 seguro: this.toJsonCreateValue(dto.seguro),
                 promptPerfilIa: dto.promptPerfilViagemIA ?? null,
                 perfilViagem: this.toJsonCreateValue(dto.perfilViagem),
@@ -144,6 +155,7 @@ let OrcamentosRepository = class OrcamentosRepository {
                 transporte: this.toJsonUpdateValue(dto.transporte),
                 restaurante: this.toJsonUpdateValue(dto.restaurante),
                 experiencias: this.toJsonUpdateValue(dto.experiencias),
+                documentosExperiencias: this.toJsonUpdateValue(dto.documentosExperiencias),
                 seguro: this.toJsonUpdateValue(dto.seguro),
                 promptPerfilIa: dto.promptPerfilViagemIA ?? undefined,
                 perfilViagem: this.toJsonUpdateValue(dto.perfilViagem),

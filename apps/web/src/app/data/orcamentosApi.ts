@@ -23,6 +23,14 @@ export interface ItemOrc {
   documentos?: DocumentoVenda[];
 }
 
+export interface DocumentoExperiencia {
+  id: number;
+  nome: string;
+  tipo: string;
+  arquivo: string;
+  analise?: string;
+}
+
 export interface Orcamento {
   id: number;
   numero: string;
@@ -51,6 +59,7 @@ export interface Orcamento {
   transporte?: any[];
   restaurante?: any[];
   experiencias?: any[];
+  documentosExperiencias?: DocumentoExperiencia[];
   seguro?: any[];
   observacoes?: string;
 }

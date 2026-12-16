@@ -19,6 +19,7 @@ export declare class CreateOrcamentoDto {
     transporte?: unknown[];
     restaurante?: unknown[];
     experiencias?: unknown[];
+    documentosExperiencias?: unknown[];
     seguro?: unknown[];
     promptPerfilViagemIA?: string;
     publicToken?: string;

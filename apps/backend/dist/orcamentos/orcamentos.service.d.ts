@@ -29,6 +29,7 @@ type OrcamentoResponseDto = {
     transporte: unknown[];
     restaurante: unknown[];
     experiencias: unknown[];
+    documentosExperiencias: unknown[];
     seguro: unknown[];
     observacoes: string;
 };
@@ -36,7 +37,8 @@ export declare class OrcamentosService {
     private readonly orcamentosRepository;
     constructor(orcamentosRepository: OrcamentosRepository);
     private formatDate;
-    private isSchemaDriftError;
+    private withDocumentosExperienciasFallback;
+    private throwIfAttachmentColumnMissing;
     private toResponse;
     private toListResponse;
     findAll(): Promise<OrcamentoResponseDto[]>;

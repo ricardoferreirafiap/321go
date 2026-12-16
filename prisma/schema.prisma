@@ -29,6 +29,7 @@ model Orcamento {
   transporte      Json         @default("[]")
   restaurante     Json         @default("[]")
   experiencias    Json         @default("[]")
+  documentosExperiencias Json   @map("documentos_experiencias") @default("[]")
   seguro          Json         @default("[]")
   promptPerfilIa  String?      @map("prompt_perfil_ia")
   perfilViagem    Json         @map("perfil_viagem") @default("[]")
