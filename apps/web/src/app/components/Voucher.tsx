@@ -2233,6 +2233,7 @@ Clima:`;
                             <RestauranteForm
                               restaurantes={restaurante}
                               onRestaurantesChange={setRestaurante}
+                              onVoucherChange={() => setHouveAlteracoes(true)}
                               onRestauranteDelete={persistirExclusaoRestaurante}
                               destinoInicialBusca={obterDestinoPrincipalOrcamento(undefined, true)}
                             />

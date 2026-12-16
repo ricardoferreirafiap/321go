@@ -57,6 +57,7 @@ interface Restaurante {
 interface RestauranteFormProps {
   restaurantes: Restaurante[];
   onRestaurantesChange: (restaurantes: Restaurante[]) => void;
+  onVoucherChange?: () => void;
   destinoInicialBusca?: string;
   onRestauranteDelete?: (restaurantes: Restaurante[]) => Promise<void> | void;
 }
@@ -89,6 +90,7 @@ const tiposCozinha = [
 export default function RestauranteForm({
   restaurantes,
   onRestaurantesChange,
+  onVoucherChange,
   destinoInicialBusca,
   onRestauranteDelete,
 }: RestauranteFormProps) {
@@ -174,9 +176,34 @@ export default function RestauranteForm({
     tipo: "pdf" | "imagem";
     nome: string;
   } | null>(null);
+  const [restauranteVoucherId, setRestauranteVoucherId] = useState<number | null>(null);
+  const [voucherPendente, setVoucherPendente] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const formManualRef = useRef<HTMLDivElement>(null);
   const [vouchersMinimizado, setVouchersMinimizado] = useState(false);
+
+  const atualizarVoucherRestaurante = (
+    restauranteId: number,
+    novoVoucher: { base64: string; tipo: "pdf" | "imagem"; nome: string } | null,
+  ) => {
+    if (!restaurantes.some((restaurante) => restaurante.id === restauranteId)) {
+      return;
+    }
+
+    onRestaurantesChange(
+      restaurantes.map((restaurante) =>
+        restaurante.id === restauranteId
+          ? {
+              ...restaurante,
+              voucher: novoVoucher?.base64 || null,
+              voucherTipo: novoVoucher?.tipo || null,
+              voucherNome: novoVoucher?.nome || "",
+            }
+          : restaurante
+      )
+    );
+    onVoucherChange?.();
+  };
 
   useEffect(() => {
     const destino = String(destinoInicialBusca || "").trim();
@@ -247,20 +274,38 @@ export default function RestauranteForm({
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      const base64 = event.target?.result as string;
-      setVoucher({
+      const base64 = event.target?.result;
+      if (typeof base64 !== "string") {
+        setErro("Não foi possível carregar o arquivo anexado.");
+        return;
+      }
+
+      const novoVoucher = {
         base64,
-        tipo: isPDF ? "pdf" : "imagem",
+        tipo: isPDF ? ("pdf" as const) : ("imagem" as const),
         nome: file.name,
-      });
+      };
+
+      setVoucher(novoVoucher);
+      const restauranteId = restauranteVoucherId ?? formDetalhes.id;
+      if (restauranteId !== null) {
+        atualizarVoucherRestaurante(restauranteId, novoVoucher);
+      }
+      setVoucherPendente(restauranteId === null);
       setVouchersMinimizado(true);
       setErro("");
     };
+    reader.onerror = () => setErro("Não foi possível carregar o arquivo anexado.");
     reader.readAsDataURL(file);
   };
 
   const removerVoucher = () => {
     setVoucher(null);
+    const restauranteId = restauranteVoucherId ?? formDetalhes.id;
+    if (restauranteId !== null) {
+      atualizarVoucherRestaurante(restauranteId, null);
+    }
+    setVoucherPendente(false);
     setVouchersMinimizado(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -304,6 +349,8 @@ export default function RestauranteForm({
     setSelecionado(null);
     setFormDetalhes({ id: null, data: "", horario: "", qtdPessoas: 2, preco: 0 });
     setVoucher(null);
+    setRestauranteVoucherId(null);
+    setVoucherPendente(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -381,6 +428,8 @@ export default function RestauranteForm({
     });
     setFormDetalhes({ id: null, data: "", horario: "", qtdPessoas: 2, preco: 0 });
     setVoucher(null);
+    setRestauranteVoucherId(null);
+    setVoucherPendente(false);
     setMostrarManual(false);
     setErro("");
     if (fileInputRef.current) {
@@ -416,6 +465,8 @@ export default function RestauranteForm({
     setMostrarManual(true);
     setResultados([]);
     setSelecionado(null);
+    setRestauranteVoucherId(rest.id);
+    setVoucherPendente(false);
     setErro("");
     setBuscou(false);
     setVouchersMinimizado(false);
@@ -449,10 +500,44 @@ export default function RestauranteForm({
     );
   };
 
+  const selecionarRestauranteDoVoucher = (restauranteId: string) => {
+    const id = restauranteId ? Number(restauranteId) : null;
+    setRestauranteVoucherId(id);
+
+    if (id === null) {
+      if (!voucherPendente) {
+        setVoucher(null);
+      }
+      return;
+    }
+
+    if (voucherPendente && voucher) {
+      atualizarVoucherRestaurante(id, voucher);
+      setVoucherPendente(false);
+      return;
+    }
+
+    const restaurante = restaurantes.find((item) => item.id === id);
+    setVoucher(
+      restaurante?.voucher
+        ? {
+            base64: restaurante.voucher,
+            tipo: restaurante.voucherTipo || "pdf",
+            nome: restaurante.voucherNome || "Voucher",
+          }
+        : null,
+    );
+    setVoucherPendente(false);
+  };
+
   const abrirFormManual = () => {
     setMostrarManual(true);
     setResultados([]);
     setSelecionado(null);
+    setRestauranteVoucherId(null);
+    if (!voucherPendente) {
+      setVoucher(null);
+    }
     setErro("");
     setBuscou(false);
     setVouchersMinimizado(false);
@@ -482,6 +567,37 @@ export default function RestauranteForm({
 
         {!vouchersMinimizado && (
           <div className="space-y-3 mb-4">
+            {restaurantes.length > 0 && (
+              <div>
+                <Label htmlFor="restaurante-voucher-destino" className="text-xs">
+                  Restaurante do anexo
+                </Label>
+                <select
+                  id="restaurante-voucher-destino"
+                  value={String(restauranteVoucherId ?? formDetalhes.id ?? "")}
+                  onChange={(event) => selecionarRestauranteDoVoucher(event.target.value)}
+                  disabled={formDetalhes.id !== null}
+                  className="mt-1 h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                >
+                  <option value="">Selecione um restaurante</option>
+                  {restaurantes.map((restaurante) => (
+                    <option key={restaurante.id} value={restaurante.id}>
+                      {restaurante.nome}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-gray-500">
+                  O arquivo será salvo junto aos dados deste restaurante.
+                </p>
+              </div>
+            )}
+            {voucherPendente && (
+              <p className="text-xs text-amber-700">
+                {restaurantes.length > 0
+                  ? "Selecione o restaurante acima para associar e salvar este arquivo."
+                  : "Adicione o restaurante para incluir este arquivo no roteiro."}
+              </p>
+            )}
             {voucher ? (
               <div className="flex items-center gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                 {voucher.tipo === "pdf" ? (
@@ -1037,6 +1153,48 @@ export default function RestauranteForm({
             </div>
           </div>
 
+          <div className="mb-3">
+            <Label className="text-xs">Voucher / Ingresso (PDF ou imagem)</Label>
+            {voucher ? (
+              <div className="mt-1 flex items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+                {voucher.tipo === "pdf" ? (
+                  <FileText className="h-6 w-6 flex-shrink-0 text-red-500" />
+                ) : (
+                  <Image className="h-6 w-6 flex-shrink-0 text-blue-500" />
+                )}
+                <span className="min-w-0 flex-1 truncate text-sm text-gray-700">
+                  {voucher.nome}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Trocar arquivo
+                </Button>
+                <button
+                  type="button"
+                  aria-label="Remover voucher ou ingresso"
+                  onClick={removerVoucher}
+                  className="rounded p-1.5 text-red-500 hover:bg-red-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                className="mt-1 w-full justify-center gap-2 border-dashed"
+              >
+                <Upload className="h-4 w-4" />
+                Anexar voucher ou ingresso
+              </Button>
+            )}
+          </div>
+
           {erro && mostrarManual && (
             <p className="text-xs text-red-500 mb-3">{erro}</p>
           )}
@@ -1134,7 +1292,7 @@ export default function RestauranteForm({
                             win?.document.write(
                               rest.voucherTipo === "pdf"
                                 ? `<iframe src="${rest.voucher}" style="width:100%;height:100%;border:none;"></iframe>`
-                                : `<img src="${rest.voucher}" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
+                                : `<img src="${rest.voucher}" alt="Voucher do restaurante" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
                             );
                           }
                         }}
