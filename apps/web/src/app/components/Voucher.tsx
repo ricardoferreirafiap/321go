@@ -732,6 +732,7 @@ export default function Roteiros() {
 
   const [, setResumoMinimizado] = useState(true);
   const [cardsResumoMinimizados, setCardsResumoMinimizados] = useState(false);
+  const [listaRoteirosMinimizada, setListaRoteirosMinimizada] = useState(false);
   const [, setOrcamentoResumoMinimizado] = useState(true);
   const [roteiroMinimizado, setRoteiroMinimizado] = useState(true);
   const [houveAlteracoes, setHouveAlteracoes] = useState(false);
@@ -1040,6 +1041,8 @@ export default function Roteiros() {
       return next;
     });
   }
+
+  const favoritosFiltrados = filtrados.filter((orc) => favoritos.includes(orc.id));
 
   function abrirNovo() {
     setEditando(null);
@@ -2591,6 +2594,91 @@ Clima:`;
           </p>
         </Card>
 
+        {favoritosFiltrados.length > 0 && (
+          <section className="mb-6" aria-labelledby="favoritos-heading">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="favoritos-heading" className="flex items-center gap-2 text-sm font-semibold text-gray-800 sm:text-base">
+                <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                Favoritos
+              </h2>
+              <span className="text-xs text-gray-500">
+                {favoritosFiltrados.length} {favoritosFiltrados.length === 1 ? "roteiro favorito" : "roteiros favoritos"}
+              </span>
+            </div>
+            <div className="space-y-3">
+              {favoritosFiltrados.map((orc) => {
+                const destinoResumo = obterDestinoResumoOrcamento(orc);
+                const periodoResumo = obterPeriodoResumoOrcamento(orc);
+                const configStatus = orc.statusViagem
+                  ? statusViagemConfig[orc.statusViagem] || { bg: "bg-slate-100", cor: "text-slate-600" }
+                  : null;
+
+                return (
+                  <Card key={`favorito-${orc.id}`} className="overflow-hidden border-yellow-200">
+                    <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                          Roteiro {orc.numero}
+                        </p>
+                        <p className="truncate text-sm font-semibold text-gray-900 sm:text-base">{orc.cliente}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          {destinoResumo && (
+                            <span className="flex items-center gap-1 text-xs text-gray-500">
+                              <MapPin className="h-3 w-3" />{destinoResumo}
+                            </span>
+                          )}
+                          {configStatus && (
+                            <Badge className={`${configStatus.bg} ${configStatus.cor} text-xs`}>
+                              {orc.statusViagem}
+                            </Badge>
+                          )}
+                          {periodoResumo && (
+                            <span className="flex items-center gap-1 text-xs text-gray-600">
+                              <Calendar className="h-3 w-3" />
+                              {periodoResumo.ida ? fmtData(periodoResumo.ida) : "—"} à {periodoResumo.volta ? fmtData(periodoResumo.volta) : "—"}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-end gap-1 border-t border-gray-100 pt-2 sm:border-0 sm:pt-0">
+                        <button
+                          type="button"
+                          onClick={() => void abrirEdicao(orc)}
+                          title="Editar"
+                          aria-label={`Editar roteiro de ${orc.cliente}`}
+                          className="flex h-11 items-center justify-center gap-1 rounded-lg px-2 text-blue-600 transition-colors hover:bg-blue-50 sm:h-9 sm:w-9 sm:px-0"
+                        >
+                          <Edit2 className="h-4 w-4" />
+                          <span className="text-xs font-medium sm:hidden">Editar</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => gerarRoteiro(orc)}
+                          title="Roteiro"
+                          aria-label={`Abrir roteiro de ${orc.cliente}`}
+                          className="flex h-11 items-center justify-center gap-1 rounded-lg px-2 text-green-600 transition-colors hover:bg-green-50 sm:h-9 sm:w-9 sm:px-0"
+                        >
+                          <MapPin className="h-4 w-4" />
+                          <span className="text-xs font-medium sm:hidden">Roteiro</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorito(orc.id)}
+                          title="Remover dos favoritos"
+                          aria-label={`Remover ${orc.cliente} dos favoritos`}
+                          className="flex h-11 w-11 items-center justify-center rounded-lg text-yellow-400 transition-colors hover:text-yellow-500 sm:h-9 sm:w-9"
+                        >
+                          <Star className="h-4 w-4 fill-yellow-400" />
+                        </button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {erro && (
             <p className="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>
         )}
@@ -2602,13 +2690,25 @@ Clima:`;
         {/* Lista de orçamentos */}
         <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-gray-800 sm:text-base">Roteiros</h2>
-          <span className="text-xs text-gray-500">
-            {filtrados.length === lista.length
-              ? `${filtrados.length} ${filtrados.length === 1 ? "roteiro" : "roteiros"}`
-              : `${filtrados.length} de ${lista.length} roteiros`}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-500">
+              {filtrados.length === lista.length
+                ? `${filtrados.length} ${filtrados.length === 1 ? "roteiro" : "roteiros"}`
+                : `${filtrados.length} de ${lista.length} roteiros`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setListaRoteirosMinimizada((minimizada) => !minimizada)}
+              className="rounded p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+              title={listaRoteirosMinimizada ? "Maximizar Roteiros" : "Minimizar Roteiros"}
+              aria-label={listaRoteirosMinimizada ? "Maximizar lista de Roteiros" : "Minimizar lista de Roteiros"}
+              aria-expanded={!listaRoteirosMinimizada}
+            >
+              {listaRoteirosMinimizada ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
-        <div className="space-y-3">
+        {!listaRoteirosMinimizada && <div className="space-y-3">
           {!carregando && filtrados.length === 0 && (
               <Card className="py-12 text-center text-gray-400">
                 <FileText className="w-8 h-8 mx-auto mb-2 opacity-40" />
@@ -2746,7 +2846,7 @@ Clima:`;
                 </Card>
             );
           })}
-        </div>
+        </div>}
 
         {/* Modal de lançamento financeiro — tela lista */}
         {modalListaLancamentoAberto && (
