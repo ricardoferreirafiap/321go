@@ -7,6 +7,12 @@ export type AiMessage = {
   content: string;
 };
 
+export type AiDocumentAttachment = {
+  nome: string;
+  tipo: string;
+  conteudo: string;
+};
+
 type WonderfulWebhookCreateResponse = {
   data?: {
     id?: string;
@@ -58,7 +64,23 @@ export class AiRepository {
     return this.callWonderfulAgent(messages, source);
   }
 
-  private async callWonderfulAgent(messages: AiMessage[], source?: string): Promise<string> {
+  async analyzeDocument(prompt: string, attachments: AiDocumentAttachment[], source: string): Promise<string> {
+    const payload = {
+      tipoSolicitacao: 'analise_voucher',
+      formatoResposta: 'json',
+      prompt,
+      arquivos: attachments,
+      source: this.normalizePayloadSource(source),
+    };
+
+    return this.callWonderfulAgent([{ role: 'user', content: prompt }], source, payload);
+  }
+
+  private async callWonderfulAgent(
+    messages: AiMessage[],
+    source?: string,
+    payloadOverride?: Record<string, unknown>,
+  ): Promise<string> {
     const webhookUrl = (process.env.WONDERFUL_WEBHOOK_URL || '').trim();
     const webhookSecret = (process.env.WONDERFUL_WEBHOOK_SECRET || '').trim();
     const baseUrl = this.resolveWonderfulBaseUrl(webhookUrl);
@@ -73,7 +95,7 @@ export class AiRepository {
       );
     }
 
-    const payload = this.buildWonderfulPayload(messages, source);
+    const payload = payloadOverride || this.buildWonderfulPayload(messages, source);
     const timingProfile = this.resolveWonderfulTimingProfile(source, payload);
     const shouldLogWebhookDebug = String(process.env.WONDERFUL_DEBUG_PAYLOAD || '').trim() === '1';
 
@@ -929,7 +951,7 @@ export class AiRepository {
 
     try {
       const clone = JSON.parse(JSON.stringify(input)) as Record<string, unknown>;
-      const sensitiveKeys = ['x-api-key', 'apiKey', 'authorization', 'token', 'secret'];
+      const sensitiveKeys = ['x-api-key', 'apiKey', 'authorization', 'token', 'secret', 'conteudo', 'arquivo'];
 
       const walk = (value: unknown): unknown => {
         if (!value || typeof value !== 'object') {

@@ -2,6 +2,7 @@ import { BadRequestException, HttpException, Injectable, InternalServerErrorExce
 import { AiChatRequestDto } from './dto/ai-chat-request.dto';
 import { AiProvider, AiRepository, AiRepositoryError } from './ai.repository';
 import { AiItineraryRequestDto } from './dto/ai-itinerary-request.dto';
+import { AiDocumentAnalysisRequestDto } from './dto/ai-document-analysis-request.dto';
 import { WonderfulConversationRequestDto } from './dto/wonderful-conversation-request.dto';
 import { WonderfulConversationResponseDto } from './dto/wonderful-conversation-response.dto';
 
@@ -59,6 +60,28 @@ export class AiService {
       return { reply, provider: 'wonderful' as const };
     } catch (error) {
       this.rethrowAiError(error, 'Falha ao gerar roteiro com IA.');
+    }
+  }
+
+  async analisarDocumento(dto: AiDocumentAnalysisRequestDto) {
+    const prompt = String(dto.prompt || '').trim();
+    if (!prompt) {
+      throw new BadRequestException('O prompt da análise do documento é obrigatório.');
+    }
+
+    if (!dto.arquivos?.length) {
+      throw new BadRequestException('Ao menos um arquivo deve ser anexado para análise.');
+    }
+
+    try {
+      const reply = await this.aiRepository.analyzeDocument(
+        prompt,
+        dto.arquivos,
+        'ai_analise_documento_pacote',
+      );
+      return { reply, provider: 'wonderful' as const };
+    } catch (error) {
+      this.rethrowAiError(error, 'Falha ao analisar o documento com IA.');
     }
   }
 

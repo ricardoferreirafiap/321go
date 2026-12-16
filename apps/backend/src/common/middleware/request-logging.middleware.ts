@@ -49,7 +49,7 @@ export class RequestLoggingMiddleware implements NestMiddleware {
   private isAiChatRoute(req: Request): boolean {
     return (
       req.method === 'POST' &&
-      /\/api\/ai(?:\/(chat|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || ''))
+      /\/api\/ai(?:\/(chat|documentos\/analisar|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || ''))
     );
   }
 
@@ -64,4 +64,3 @@ export class RequestLoggingMiddleware implements NestMiddleware {
       .slice(0, 120);
   }
 }
-

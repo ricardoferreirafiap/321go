@@ -61,7 +61,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
   private isAiChatRoute(req: Request): boolean {
     return (
       req.method === 'POST' &&
-      /\/api\/ai(?:\/(chat|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || ''))
+      /\/api\/ai(?:\/(chat|documentos\/analisar|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || ''))
     );
   }
 
@@ -76,4 +76,3 @@ export class HttpExceptionFilter implements ExceptionFilter {
       .slice(0, 120);
   }
 }
-

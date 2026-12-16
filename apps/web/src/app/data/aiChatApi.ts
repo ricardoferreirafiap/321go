@@ -27,6 +27,12 @@ interface AIChatResponse {
   reply: string;
 }
 
+export interface AIFileAttachment {
+  nome: string;
+  tipo: string;
+  conteudo: string;
+}
+
 interface AIConversationalResponse {
   saudacao: string;
   reply: string;
@@ -60,7 +66,7 @@ function mapAiError(code: string, fallback: string): string {
     case "WONDERFUL_MISSING_INFORMATION":
       return "Posso te ajudar com isso. Para começar, me diga o destino e o periodo da viagem.";
     case "WONDERFUL_TIMEOUT":
-      return "A Wonderful demorou para concluir o roteiro. Tente novamente em alguns instantes.";
+      return "A Wonderful demorou para concluir a solicitação. Tente novamente em alguns instantes.";
     case "AI_BASE_URL_MISSING":
       return "A URL base do provedor de IA nao esta configurada no backend. Ajuste as variaveis de ambiente do provedor selecionado.";
     case "AI_PROVIDER_UNAVAILABLE":
@@ -148,6 +154,18 @@ export function enviarMensagemIA(
       messages,
       provedor: "wonderful",
       ...(normalizedSource ? { source: normalizedSource } : {}),
+    }),
+  });
+}
+
+export function analisarDocumentoIA(prompt: string, arquivos: AIFileAttachment[]) {
+  const normalizedPrompt = String(prompt || "").trim();
+
+  return request<AIChatResponse>("/ai/documentos/analisar", {
+    method: "POST",
+    body: JSON.stringify({
+      prompt: normalizedPrompt,
+      arquivos,
     }),
   });
 }

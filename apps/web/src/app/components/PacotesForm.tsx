@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "./ui/alert-dialog";
-import { enviarMensagemIA, type AIChatApiMessageContent } from "../data/aiChatApi";
+import { analisarDocumentoIA, enviarMensagemIA } from "../data/aiChatApi";
 import { API_CONFIG } from "../data/apiConfig";
 import { buscarFotoDestino } from "../data/placePhotoApi";
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
@@ -3207,7 +3207,7 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
                     textoPagina = await extrairTextoPorOcr(imagemPagina, workerOcr);
                   } catch (error) {
                     console.warn(`Falha no OCR da página ${i} de "${doc.nome}":`, error);
-                    adicionarLog(`OCR falhou na página ${i}; a imagem será enviada à OpenAI.`);
+                    adicionarLog(`OCR falhou na página ${i}; a imagem será enviada à Wonderful.`);
                   }
                 }
               }
@@ -3308,7 +3308,7 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
               }
             } catch (error) {
               console.warn(`Falha no OCR da imagem "${doc.nome}":`, error);
-              adicionarLog(`OCR falhou em "${doc.nome}"; a imagem será enviada à OpenAI.`);
+              adicionarLog(`OCR falhou em "${doc.nome}"; a imagem será enviada à Wonderful.`);
             }
           }
           if (!operadorDetectado) {
@@ -3320,54 +3320,18 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
         }
 
         const prompt = criarPromptAnaliseCompleta(contextoArquivo, temConteudoPdf || contextoArquivo.includes("Conteúdo OCR"));
-        const tentarComProvedor = async (provedor: "openai" | "groq" | "gemini" | "cloudflare" | "wonderful") => {
-          const content: AIChatApiMessageContent = provedor === "openai" && imagensParaAnalise.length > 0
-            ? [
-                { type: "text", text: prompt },
-                ...imagensParaAnalise.map((url) => ({ type: "image_url" as const, image_url: { url } })),
-              ]
-            : prompt;
-          return enviarMensagemIA([{ role: "user" as const, content }], provedor);
-        };
-
         try {
-          let data;
-          let provedorUsado: "OpenAI" | "Groq" | "Gemini" | "Cloudflare" | "Wonderful" = "Wonderful";
-          const provedoresAutomatico: ("openai" | "groq" | "gemini" | "cloudflare" | "wonderful")[] =
-            imagensParaAnalise.length > 0
-              ? ["wonderful", "groq", "gemini", "cloudflare"]
-              : ["wonderful", "groq", "gemini", "cloudflare"];
-          const mapaProvedor: Record<string, "OpenAI" | "Groq" | "Gemini" | "Cloudflare" | "Wonderful"> = {
-            openai: "OpenAI",
-            groq: "Groq",
-            gemini: "Gemini",
-            cloudflare: "Cloudflare",
-            wonderful: "Wonderful",
-          };
-
-          if (provedorIA === "automático") {
-            for (const provedor of provedoresAutomatico) {
-              try {
-                const nomeProvedor = mapaProvedor[provedor];
-                adicionarLog(`Analisando "${doc.nome}" com ${nomeProvedor}...`);
-                data = await tentarComProvedor(provedor);
-                provedorUsado = nomeProvedor;
-                if (data) break;
-              } catch (error) {
-                const nomeProvedor = mapaProvedor[provedor];
-                console.warn(`Falha no ${nomeProvedor}, tentando com o próximo...`, error);
-                adicionarLog(`Falha no ${nomeProvedor} para "${doc.nome}". Tentando com o próximo...`);
-              }
-            }
-            if (!data) {
-              adicionarLog("Todos os provedores de IA falharam.");
-              continue;
-            }
-          } else {
-            provedorUsado = mapaProvedor[provedorIA] || "OpenAI";
-            adicionarLog(`Analisando "${doc.nome}" com ${provedorUsado}...`);
-            data = await tentarComProvedor(provedorIA);
-          }
+          adicionarLog(`Analisando "${doc.nome}" com Wonderful...`);
+          const arquivosParaAnalise = (imagensParaAnalise.length > 0 ? imagensParaAnalise : [doc.arquivo])
+            .filter((conteudo) => conteudo.startsWith("data:"))
+            .slice(0, 3)
+            .map((conteudo, index) => ({
+              nome: imagensParaAnalise.length > 1 ? `${doc.nome} (imagem ${index + 1})` : doc.nome,
+              tipo: conteudo.match(/^data:([^;,]+)/)?.[1] || doc.tipo,
+              conteudo,
+            }));
+          const data = await analisarDocumentoIA(prompt, arquivosParaAnalise);
+          const provedorUsado = "Wonderful";
 
           const respostaObjeto = extrairJsonDaRespostaIA(data.reply);
           const politicaResposta = typeof respostaObjeto.politicaAlteracoesCancelamentos === "string"
