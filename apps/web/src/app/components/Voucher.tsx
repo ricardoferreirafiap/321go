@@ -1313,7 +1313,7 @@ export default function Roteiros() {
       roteiro: roteiro.trim() ? roteiro : undefined,
       promptRoteiroIA: promptRoteiroIA.trim(),
       dayByDay: dayByDay.length > 0 ? dayByDay : undefined,
-      transporte: transporte.length > 0 ? transporte : undefined,
+      transporte,
       restaurante: restaurante.length > 0 ? restaurante : undefined,
       experiencias: experiencias.length > 0 ? experiencias : undefined,
       documentosExperiencias: documentosExperienciasAlterados ? documentosExperiencias : undefined,
