@@ -43,7 +43,7 @@ let HttpExceptionFilter = class HttpExceptionFilter {
     }
     isAiChatRoute(req) {
         return (req.method === 'POST' &&
-            /\/api\/ai(?:\/(chat|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || '')));
+            /\/api\/ai(?:\/(chat|documentos\/analisar|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || '')));
     }
     extractSource(body) {
         if (!body || typeof body !== 'object') {

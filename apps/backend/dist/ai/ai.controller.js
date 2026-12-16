@@ -17,6 +17,7 @@ const common_1 = require("@nestjs/common");
 const ai_service_1 = require("./ai.service");
 const ai_chat_request_dto_1 = require("./dto/ai-chat-request.dto");
 const ai_itinerary_request_dto_1 = require("./dto/ai-itinerary-request.dto");
+const ai_document_analysis_request_dto_1 = require("./dto/ai-document-analysis-request.dto");
 const wonderful_conversation_request_dto_1 = require("./dto/wonderful-conversation-request.dto");
 let AiController = class AiController {
     aiService;
@@ -31,6 +32,9 @@ let AiController = class AiController {
     }
     gerarRoteiro(dto) {
         return this.aiService.gerarRoteiro(dto);
+    }
+    analisarDocumento(dto) {
+        return this.aiService.analisarDocumento(dto);
     }
     conversarComWonderful(dto) {
         return this.aiService.conversarComWonderful(dto);
@@ -58,6 +62,13 @@ __decorate([
     __metadata("design:paramtypes", [ai_itinerary_request_dto_1.AiItineraryRequestDto]),
     __metadata("design:returntype", void 0)
 ], AiController.prototype, "gerarRoteiro", null);
+__decorate([
+    (0, common_1.Post)('documentos/analisar'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [ai_document_analysis_request_dto_1.AiDocumentAnalysisRequestDto]),
+    __metadata("design:returntype", void 0)
+], AiController.prototype, "analisarDocumento", null);
 __decorate([
     (0, common_1.Post)('wonderful/conversacional'),
     __param(0, (0, common_1.Body)()),

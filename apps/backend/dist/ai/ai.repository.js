@@ -23,7 +23,17 @@ let AiRepository = class AiRepository {
         void provider;
         return this.callWonderfulAgent(messages, source);
     }
-    async callWonderfulAgent(messages, source) {
+    async analyzeDocument(prompt, attachments, source) {
+        const payload = {
+            tipoSolicitacao: 'analise_voucher',
+            formatoResposta: 'json',
+            prompt,
+            arquivos: attachments,
+            source: this.normalizePayloadSource(source),
+        };
+        return this.callWonderfulAgent([{ role: 'user', content: prompt }], source, payload);
+    }
+    async callWonderfulAgent(messages, source, payloadOverride) {
         const webhookUrl = (process.env.WONDERFUL_WEBHOOK_URL || '').trim();
         const webhookSecret = (process.env.WONDERFUL_WEBHOOK_SECRET || '').trim();
         const baseUrl = this.resolveWonderfulBaseUrl(webhookUrl);
@@ -32,7 +42,7 @@ let AiRepository = class AiRepository {
         if (!webhookUrl || !baseUrl || !apiKey || !workspaceId) {
             throw new AiRepositoryError('Configuracao da Wonderful incompleta. Verifique WONDERFUL_WEBHOOK_URL, WONDERFUL_BASE_URL (ou URL valida no webhook), WONDERFUL_API_KEY e WONDERFUL_WORKSPACE_ID.', 'WONDERFUL_CONFIG_MISSING', 500);
         }
-        const payload = this.buildWonderfulPayload(messages, source);
+        const payload = payloadOverride || this.buildWonderfulPayload(messages, source);
         const timingProfile = this.resolveWonderfulTimingProfile(source, payload);
         const shouldLogWebhookDebug = String(process.env.WONDERFUL_DEBUG_PAYLOAD || '').trim() === '1';
         if (shouldLogWebhookDebug) {
@@ -732,7 +742,7 @@ let AiRepository = class AiRepository {
         }
         try {
             const clone = JSON.parse(JSON.stringify(input));
-            const sensitiveKeys = ['x-api-key', 'apiKey', 'authorization', 'token', 'secret'];
+            const sensitiveKeys = ['x-api-key', 'apiKey', 'authorization', 'token', 'secret', 'conteudo', 'arquivo'];
             const walk = (value) => {
                 if (!value || typeof value !== 'object') {
                     return value;

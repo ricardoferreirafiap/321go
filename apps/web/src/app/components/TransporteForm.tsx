@@ -3,8 +3,18 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Card } from "./ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./ui/alert-dialog";
 import { ChevronDown, ChevronUp, Plus, Trash2, Upload, FileText, Image, X, Link2, Sparkles, Package2, Pencil } from "lucide-react";
-import { enviarMensagemIA } from "../data/aiChatApi";
+import { analisarDocumentoIA, enviarMensagemIA } from "../data/aiChatApi";
 import { API_CONFIG } from "../data/apiConfig";
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
 import * as Tesseract from "tesseract.js";
@@ -101,12 +111,27 @@ export default function TransporteForm({ transportes, onTransportesChange }: Tra
   const [, setLogAnaliseIA] = useState<string[]>([]);
   const [novaUrlOperador, setNovaUrlOperador] = useState("");
   const [provedorIA] = useState<"automático" | "openai" | "groq" | "gemini" | "cloudflare" | "wonderful">("automático");
-  const [, setEditandoId] = useState<number | null>(null);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [exclusaoPendente, setExclusaoPendente] = useState<
+    { tipo: "documento"; id: number; nome: string } | { tipo: "transporte"; id: number; nome: string } | null
+  >(null);
   const documentosInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setVouchersMinimizado((form.documentos || []).length > 0);
   }, [form.documentos?.length]);
+
+  useEffect(() => {
+    if (editandoId === null || !transportes.some((transporte) => transporte.id === editandoId)) {
+      return;
+    }
+
+    onTransportesChange(
+      transportes.map((transporte) =>
+        transporte.id === editandoId ? { ...form, id: editandoId } : transporte
+      )
+    );
+  }, [form, editandoId]);
 
   function adicionarUrlOperador() {
     const url = novaUrlOperador.trim();
@@ -133,35 +158,69 @@ export default function TransporteForm({ transportes, onTransportesChange }: Tra
     const arquivos = Array.from(e.target.files ?? []);
     if (arquivos.length === 0) return;
 
-    const docs = await Promise.all(
-      arquivos.map(
-        (arquivo) =>
-          new Promise<Documento>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => {
-              resolve({
-                id: Date.now() + Math.floor(Math.random() * 10000),
-                nome: arquivo.name,
-                tipo: arquivo.type,
-                arquivo: String(reader.result || ""),
-                analise: "",
-              });
-            };
-            reader.onerror = () => reject(new Error("Falha ao carregar documento."));
-            reader.readAsDataURL(arquivo);
-          })
-      )
-    );
+    try {
+      const docs = await Promise.all(
+        arquivos.map(
+          (arquivo) =>
+            new Promise<Documento>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                if (typeof reader.result !== "string") {
+                  reject(new Error(`Não foi possível carregar "${arquivo.name}".`));
+                  return;
+                }
+                resolve({
+                  id: Date.now() + Math.floor(Math.random() * 10000),
+                  nome: arquivo.name,
+                  tipo: arquivo.type,
+                  arquivo: reader.result,
+                  analise: "",
+                });
+              };
+              reader.onerror = () => reject(new Error(`Falha ao carregar "${arquivo.name}".`));
+              reader.readAsDataURL(arquivo);
+            })
+        )
+      );
+      const idTransporte = editandoId ?? (form.id && form.id !== 0 ? form.id : Date.now());
+      const transporteAtualizado: Transporte = {
+        ...form,
+        id: idTransporte,
+        documentos: [...(form.documentos || []), ...docs],
+      };
 
-    setForm((f) => ({ ...f, documentos: [...(f.documentos || []), ...docs] }));
-    e.target.value = "";
+      setEditandoId(idTransporte);
+      setForm(transporteAtualizado);
+      if (transportes.some((transporte) => transporte.id === idTransporte)) {
+        onTransportesChange(
+          transportes.map((transporte) =>
+            transporte.id === idTransporte ? transporteAtualizado : transporte
+          )
+        );
+      } else {
+        onTransportesChange([...transportes, transporteAtualizado]);
+      }
+      setErro("");
+    } catch (error) {
+      setErro(error instanceof Error ? error.message : "Não foi possível carregar os arquivos.");
+    } finally {
+      e.target.value = "";
+    }
   }
 
   function removerDocumento(idDocumento: number) {
-    setForm((f) => ({
-      ...f,
-      documentos: (f.documentos || []).filter((doc) => doc.id !== idDocumento),
-    }));
+    const formAtualizado = {
+      ...form,
+      documentos: (form.documentos || []).filter((doc) => doc.id !== idDocumento),
+    };
+    setForm(formAtualizado);
+    if (editandoId !== null) {
+      onTransportesChange(
+        transportes.map((transporte) =>
+          transporte.id === editandoId ? formAtualizado : transporte
+        )
+      );
+    }
   }
 
   function criarPromptAnaliseUrl(htmlContent: string): string {
@@ -407,8 +466,8 @@ Formato JSON esperado:
     return logoCanvas.toDataURL("image/png");
   }
 
-  async function analisarDocumentosComIA() {
-    if (!form.documentos || form.documentos.length === 0) {
+  async function analisarDocumentosComIA(documentosParaAnalisar = form.documentos || []) {
+    if (documentosParaAnalisar.length === 0) {
       if (!form.urlOperador || form.urlOperador.length === 0) {
         setErro("Nenhum documento ou URL para analisar.");
         return;
@@ -592,18 +651,19 @@ Formato JSON esperado:
     try {
       try {
         // @ts-ignore
-        workerOcr = await Tesseract.createWorker("eng");
+        workerOcr = await Tesseract.createWorker("por+eng");
       } catch {
         adicionarLog("OCR indisponível; tentando identificação por IA e comparação visual.");
       }
 
       const novasAnalises = await Promise.all(
-          (form.documentos || []).filter(doc => doc.tipo !== "text/url").map(async (doc) => {
+          documentosParaAnalisar.filter(doc => doc.tipo !== "text/url").map(async (doc) => {
             let contextoArquivo = "Nome do arquivo: " + doc.nome + "\n\n";
             let temConteudoPdf = false;
             let operadorDetectado = "";
+            const tipoDocumento = doc.tipo || doc.arquivo.match(/^data:([^;,]+)/)?.[1] || "";
 
-            if (doc.tipo === 'application/pdf' && doc.arquivo) {
+            if (tipoDocumento === "application/pdf" && doc.arquivo) {
               try {
                 const loadingTask = pdfjsLib.getDocument({ data: atob(doc.arquivo.split(',')[1]) });
                 const pdf = await loadingTask.promise;
@@ -613,8 +673,24 @@ Formato JSON esperado:
                   const text = await page.getTextContent();
                   textContent += text.items.map(item => ('str' in item ? item.str : '')).join(' ') + '\n';
                 }
+                if (!textContent.trim() && workerOcr) {
+                  adicionarLog(`PDF sem texto selecionável; aplicando OCR em "${doc.nome}"...`);
+                  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+                    const page = await pdf.getPage(pageNumber);
+                    const viewport = page.getViewport({ scale: 1.5 });
+                    const canvas = document.createElement("canvas");
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    const context = canvas.getContext("2d");
+                    if (!context) continue;
+
+                    await page.render({ canvasContext: context, viewport }).promise;
+                    const reconhecimento = await workerOcr.recognize(canvas);
+                    textContent += `${reconhecimento.data.text || ""}\n`;
+                  }
+                }
                 contextoArquivo += "--- Conteúdo do arquivo: " + doc.nome + " ---\n" + textContent + "\n--- Fim do arquivo: " + doc.nome + " ---\n\n";
-                temConteudoPdf = true;
+                temConteudoPdf = Boolean(textContent.trim());
 
                 adicionarLog(`Extraindo logo do fornecedor em "${doc.nome}"...`);
                 const logoEmbutido = await extrairPrimeiraImagemEmbutidaDoPdf(pdf);
@@ -632,59 +708,39 @@ Formato JSON esperado:
               } catch (e) {
                 contextoArquivo += "--- Erro ao ler o conteúdo do PDF: " + doc.nome + " ---\n";
               }
+            } else if (tipoDocumento.startsWith("image/") && doc.arquivo && workerOcr) {
+              try {
+                adicionarLog(`Extraindo texto da imagem "${doc.nome}" com OCR...`);
+                const reconhecimento = await workerOcr.recognize(doc.arquivo);
+                const textoImagem = reconhecimento.data.text || "";
+                contextoArquivo += `--- Texto extraído da imagem: ${doc.nome} ---\n${textoImagem}\n--- Fim da imagem: ${doc.nome} ---\n\n`;
+                temConteudoPdf = Boolean(textoImagem.trim());
+              } catch (error) {
+                const mensagem = error instanceof Error ? error.message : "Erro desconhecido";
+                adicionarLog(`Não foi possível aplicar OCR em "${doc.nome}": ${mensagem}`);
+              }
             }
 
             const prompt = criarPromptAnaliseCompleta(contextoArquivo, temConteudoPdf);
+            const erroValidacao = !doc.arquivo.startsWith("data:")
+              ? "O arquivo não contém dados válidos para análise."
+              : doc.arquivo.length > 22_000_000
+                ? "O arquivo excede o limite de tamanho para análise com IA."
+                : "";
 
-            const tentarComProvedor = async (provedor?: "openai" | "groq" | "gemini" | "cloudflare" | "wonderful") => {
-              return enviarMensagemIA([{ role: "user", content: prompt }], provedor);
-            };
+            if (erroValidacao) {
+              adicionarLog(`Falha ao analisar "${doc.nome}": ${erroValidacao}`);
+              return { ...doc, analise: `Falha na análise com IA: ${erroValidacao}` };
+            }
 
             try {
-              let data;
-              let provedorUsado: "OpenAI" | "Groq" | "Gemini" | "Cloudflare" | "Wonderful";
-              const provedoresAutomatico: ("openai" | "groq" | "gemini" | "cloudflare" | "wonderful")[] = ["wonderful", "groq", "openai", "gemini", "cloudflare"];
-
-              if (provedorIA === "automático") {
-                const mapaProvedorCapitalizado: Record<string, "OpenAI" | "Groq" | "Gemini" | "Cloudflare" | "Wonderful"> = {
-                  openai: "OpenAI",
-                  groq: "Groq",
-                  gemini: "Gemini",
-                  cloudflare: "Cloudflare",
-                  wonderful: "Wonderful",
-                };
-
-                for (const provedor of provedoresAutomatico) {
-                  try {
-                    const nomeProvedor = mapaProvedorCapitalizado[provedor];
-                    adicionarLog(`Analisando "${doc.nome}" com ${nomeProvedor}...`);
-                    data = await tentarComProvedor(provedor);
-                    provedorUsado = nomeProvedor;
-                    if (data) break;
-                  } catch (error) {
-                    const nomeProvedor = mapaProvedorCapitalizado[provedor];
-                    const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido';
-                    console.warn(`Falha no ${nomeProvedor}, tentando com o próximo...`, error);
-                    adicionarLog(`Falha no ${nomeProvedor} para "${doc.nome}": ${errorMessage}. Tentando com o próximo...`);
-                  }
-                }
-
-                if (!data) {
-                  return { ...doc, analise: "Falha na análise com IA: Todos os provedores de IA falharam." };
-                }
-              } else {
-                const mapaProvedor: Record<string, "OpenAI" | "Groq" | "Gemini" | "Cloudflare" | "Wonderful"> = {
-                  openai: "OpenAI",
-                  groq: "Groq",
-                  gemini: "Gemini",
-                  cloudflare: "Cloudflare",
-                  wonderful: "Wonderful",
-                };
-                const provedorCapitalizado = mapaProvedor[provedorIA] || "OpenAI";
-                adicionarLog(`Analisando "${doc.nome}" com ${provedorCapitalizado}...`);
-                data = await tentarComProvedor(provedorIA);
-                provedorUsado = provedorCapitalizado;
-              }
+              adicionarLog(`Enviando "${doc.nome}" para análise com IA...`);
+              const data = await analisarDocumentoIA(prompt, [{
+                nome: doc.nome,
+                tipo: tipoDocumento || "application/octet-stream",
+                conteudo: doc.arquivo,
+              }]);
+              const provedorUsado = "Wonderful";
 
               const respostaLimpa = data.reply.replace(/^```json\s*/, "").replace(/```$/, "").trim();
               const respostaJson = JSON.parse(respostaLimpa);
@@ -726,7 +782,7 @@ Formato JSON esperado:
       if (dadosUnificados.descricao) novoFormCalculado.descricao = dadosUnificados.descricao;
 
       // Preservar documentos do tipo URL que foram adicionados durante a análise de URLs
-      const documentosUrl = (form.documentos || []).filter(doc => doc.tipo === "text/url");
+      const documentosUrl = documentosParaAnalisar.filter(doc => doc.tipo === "text/url");
       const documentosNaoUrl = novasAnalises.filter(doc => doc.tipo !== "text/url");
       const formFinal = { ...novoFormCalculado, documentos: [...documentosUrl, ...documentosNaoUrl] };
 
@@ -752,12 +808,20 @@ Formato JSON esperado:
       return;
     }
 
-    const novoTransporte: Transporte = {
+    const transporteSalvo: Transporte = {
       ...form,
-      id: Date.now(),
+      id: editandoId ?? Date.now(),
     };
 
-    onTransportesChange([...transportes, novoTransporte]);
+    if (editandoId !== null) {
+      onTransportesChange(
+        transportes.map((transporte) =>
+          transporte.id === editandoId ? transporteSalvo : transporte
+        )
+      );
+    } else {
+      onTransportesChange([...transportes, transporteSalvo]);
+    }
 
     // Limpar formulário
     setForm({
@@ -779,6 +843,7 @@ Formato JSON esperado:
       documentos: [],
       logAnalise: "",
     });
+    setEditandoId(null);
     if (documentosInputRef.current) {
       documentosInputRef.current.value = "";
     }
@@ -841,6 +906,38 @@ Formato JSON esperado:
 
   return (
     <div className="space-y-4">
+      <AlertDialog
+        open={exclusaoPendente !== null}
+        onOpenChange={(open) => !open && setExclusaoPendente(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogDescription>
+              Deseja realmente excluir "{exclusaoPendente?.nome}"? Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setExclusaoPendente(null)}>
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (exclusaoPendente?.tipo === "documento") {
+                  removerDocumento(exclusaoPendente.id);
+                } else if (exclusaoPendente?.tipo === "transporte") {
+                  removerTransporte(exclusaoPendente.id);
+                }
+                setExclusaoPendente(null);
+              }}
+              className="bg-red-600 hover:bg-red-700"
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Seção de Vouchers */}
       <Card className="p-4 bg-gray-50">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -888,7 +985,13 @@ Formato JSON esperado:
                             <FileText className="h-4 w-4 flex-shrink-0" />
                             <span className="truncate">{doc.nome}</span>
                           </a>
-                          <button type="button" onClick={() => removerDocumento(doc.id)} className="ml-2 rounded p-1 text-red-500 hover:bg-red-50" title="Remover documento">
+                          <button
+                            type="button"
+                            onClick={() => setExclusaoPendente({ tipo: "documento", id: doc.id, nome: doc.nome })}
+                            className="ml-2 rounded p-1 text-red-500 hover:bg-red-50"
+                            title="Remover documento"
+                            aria-label={`Remover ${doc.nome}`}
+                          >
                             <X className="h-3.5 w-3.5" />
                           </button>
                         </div>
@@ -967,7 +1070,7 @@ Formato JSON esperado:
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={analisarDocumentosComIA}
+                onClick={() => void analisarDocumentosComIA()}
                 disabled={analisandoIA || ((form.documentos || []).length === 0 && (!form.urlOperador || form.urlOperador.length === 0))}
                 className="gap-2 text-indigo-600 border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
               >
@@ -1160,7 +1263,7 @@ Formato JSON esperado:
               className="w-full gap-2 bg-green-600 hover:bg-green-700"
             >
               <Plus className="w-4 h-4" />
-              Adicionar Transporte
+              {editandoId !== null ? "Atualizar Transporte" : "Adicionar Transporte"}
             </Button>
           </>
         )}
@@ -1241,7 +1344,7 @@ Formato JSON esperado:
                             win?.document.write(
                               transp.voucherTipo === "pdf"
                                 ? `<iframe src="${transp.voucher}" style="width:100%;height:100%;border:none;"></iframe>`
-                                : `<img src="${transp.voucher}" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
+                                : `<img src="${transp.voucher}" alt="Voucher de ${transp.voucherNome || "transporte"}" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
                             );
                           }
                         }}
@@ -1277,8 +1380,13 @@ Formato JSON esperado:
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
-                    onClick={() => removerTransporte(transp.id)}
+                    onClick={() => setExclusaoPendente({
+                      tipo: "transporte",
+                      id: transp.id,
+                      nome: `${transp.tipo} - ${transp.empresa}`,
+                    })}
                     className="p-1.5 text-red-500 hover:bg-red-50 rounded transition-colors"
+                    title="Excluir transporte"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

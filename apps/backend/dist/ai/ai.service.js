@@ -60,6 +60,22 @@ let AiService = class AiService {
             this.rethrowAiError(error, 'Falha ao gerar roteiro com IA.');
         }
     }
+    async analisarDocumento(dto) {
+        const prompt = String(dto.prompt || '').trim();
+        if (!prompt) {
+            throw new common_1.BadRequestException('O prompt da análise do documento é obrigatório.');
+        }
+        if (!dto.arquivos?.length) {
+            throw new common_1.BadRequestException('Ao menos um arquivo deve ser anexado para análise.');
+        }
+        try {
+            const reply = await this.aiRepository.analyzeDocument(prompt, dto.arquivos, 'ai_analise_documento_pacote');
+            return { reply, provider: 'wonderful' };
+        }
+        catch (error) {
+            this.rethrowAiError(error, 'Falha ao analisar o documento com IA.');
+        }
+    }
     async conversarComWonderful(dto) {
         const source = this.normalizeSource(dto.source || 'ai_conversacional');
         const mensagemUsuario = this.normalizeConversationMessage(dto.mensagem);

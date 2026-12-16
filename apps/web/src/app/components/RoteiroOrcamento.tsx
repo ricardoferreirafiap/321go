@@ -349,6 +349,13 @@ function obterImagemPublicaSegura(valor?: string | null): string {
   return obterLinkExternoSeguro(imagem);
 }
 
+function obterLinkHospedagem(...valores: unknown[]): string {
+  for (const valor of valores) {
+    if (typeof valor === "string" && valor.trim()) return valor.trim();
+  }
+  return "";
+}
+
 function normalizarFotosHospedagem(hosp: any): string[] {
   const fotosNovas = Array.isArray(hosp?.fotosHospedagem) ? hosp.fotosHospedagem : [];
   const fotoAntiga = typeof hosp?.fotoHospedagem === 'string' && hosp.fotoHospedagem.trim()
@@ -1761,6 +1768,7 @@ export default function RoteiroOrcamento() {
               const regime      = h.regime || "";
               const comodidades = h.comodidades || (Array.isArray(h.amenidades) ? h.amenidades.join(", ") : "") || "";
               const noites      = h.noites || "";
+              const linkHotel   = obterLinkHospedagem(h.linkOperadora, h.linkHotel, h.hospedagemLink, h.link);
               const classificacao = Number(h.classificacao) || 0;
               const fotos = normalizarFotosHospedagem(h);
               const indiceAtual = carrosselHospedagemAtivo[idx] ?? 0;
@@ -1811,6 +1819,12 @@ export default function RoteiroOrcamento() {
                   <div className="px-5 py-5 space-y-4">
                     <div>
                       <p className="text-[17px] font-bold leading-snug text-white">{nome}</p>
+                      {linkHotel && (
+                        <a href={linkHotel} target="_blank" rel="noreferrer"
+                          className="mt-1 block break-all text-[13px] text-[#e07b20] hover:underline">
+                          {linkHotel}
+                        </a>
+                      )}
                       {classificacao > 0 && (
                         <div className="flex items-center gap-0.5 mt-1">
                           {Array.from({ length: 5 }).map((_, i) => (
@@ -1941,6 +1955,11 @@ export default function RoteiroOrcamento() {
                 const regime      = p.hospedagemRegime      || "";
                 const comodidades = p.hospedagemComodidades || "";
                 const noites      = p.hospedagemNoites      || "";
+                const linkHotel   = obterLinkHospedagem(
+                  p.hospedagemLink,
+                  ...(Array.isArray(p.hospedagemLinks) ? p.hospedagemLinks : []),
+                  p.linkHotel
+                );
                 const politicas   = p.hospedagemPoliticasCondicoesInformacoesEspeciais || "";
                 const voucher     = p.hospedagemVoucher || p.voucher || "";
                 const voucherTipo = p.hospedagemVoucherTipo || p.voucherTipo || null;
@@ -1996,6 +2015,12 @@ export default function RoteiroOrcamento() {
                     )}
                     <div className="px-5 py-5 space-y-4">
                       <p className="text-[17px] font-bold leading-snug text-white">{nome}</p>
+                      {linkHotel && (
+                        <a href={linkHotel} target="_blank" rel="noreferrer"
+                          className="block break-all text-[13px] text-[#e07b20] hover:underline">
+                          {linkHotel}
+                        </a>
+                      )}
                       {(checkin || checkout) && (
                         <p className="text-[14px] font-semibold leading-6" style={{ color: COR_DESTAQUE }}>{formatarPeriodo(checkin, checkout)}</p>
                       )}

@@ -3,6 +3,11 @@ export type AiMessage = {
     role: 'user' | 'assistant';
     content: string;
 };
+export type AiDocumentAttachment = {
+    nome: string;
+    tipo: string;
+    conteudo: string;
+};
 export declare class AiRepositoryError extends Error {
     readonly code: string;
     readonly statusCode: number;
@@ -10,6 +15,7 @@ export declare class AiRepositoryError extends Error {
 }
 export declare class AiRepository {
     generateReply(provider: AiProvider, messages: AiMessage[], source?: string): Promise<string>;
+    analyzeDocument(prompt: string, attachments: AiDocumentAttachment[], source: string): Promise<string>;
     private callWonderfulAgent;
     private buildWonderfulPayload;
     private isStructuredTravelRequestPrompt;
