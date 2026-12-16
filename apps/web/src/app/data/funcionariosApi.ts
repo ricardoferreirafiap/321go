@@ -56,6 +56,20 @@ function invalidateListCache() {
   pendingList = null;
 }
 
+function toFuncionarioRequestBody(payload: FuncionarioPayload) {
+  return {
+    name: payload.name,
+    role: payload.role,
+    department: payload.department,
+    status: payload.status,
+    accessLevel: payload.accessLevel,
+    email: payload.email,
+    saudacoes: payload.saudacoes,
+    password: payload.password,
+    photo: payload.photo,
+  };
+}
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const url = `${API_BASE_URL}${path}`;
   const controller = new AbortController();
@@ -144,7 +158,7 @@ export function listarFuncionarios() {
 export async function criarFuncionario(payload: FuncionarioPayload) {
   const funcionario = await request<Funcionario>('/funcionarios', {
     method: 'POST',
-    body: JSON.stringify(payload),
+    body: JSON.stringify(toFuncionarioRequestBody(payload)),
   });
   invalidateListCache();
   return funcionario;
@@ -153,7 +167,7 @@ export async function criarFuncionario(payload: FuncionarioPayload) {
 export async function atualizarFuncionario(id: number, payload: FuncionarioPayload) {
   const funcionario = await request<Funcionario>(`/funcionarios/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(payload),
+    body: JSON.stringify(toFuncionarioRequestBody(payload)),
   });
   invalidateListCache();
   return funcionario;
