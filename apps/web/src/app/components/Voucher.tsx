@@ -1015,7 +1015,7 @@ export default function Roteiros() {
       // After initial load, any change marks as changed
       setHouveAlteracoes(true);
     }
-  }, [form, pacotes, voos, hospedagem, roteiro, dayByDay, transporte, restaurante, experiencias, perfilViagemSelecionado, promptPerfilViagemIA, tela]);
+  }, [form, pacotes, voos, hospedagem, roteiro, promptRoteiroIA, dayByDay, transporte, restaurante, experiencias, perfilViagemSelecionado, promptPerfilViagemIA, tela]);
 
   const filtrados = lista
     .filter((o) => {
