@@ -79,6 +79,11 @@ export class CreateOrcamentoDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(3500000)
+  fotoRoteiro?: string | null;
+
+  @IsOptional()
+  @IsString()
   promptRoteiroIA?: string;
 
   @IsOptional()

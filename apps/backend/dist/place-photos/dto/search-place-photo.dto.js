@@ -14,6 +14,7 @@ const class_transformer_1 = require("class-transformer");
 const class_validator_1 = require("class-validator");
 class SearchPlacePhotoDto {
     place;
+    exclude;
 }
 exports.SearchPlacePhotoDto = SearchPlacePhotoDto;
 __decorate([
@@ -23,4 +24,10 @@ __decorate([
     (0, class_validator_1.MaxLength)(200),
     __metadata("design:type", String)
 ], SearchPlacePhotoDto.prototype, "place", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(2048),
+    __metadata("design:type", String)
+], SearchPlacePhotoDto.prototype, "exclude", void 0);
 //# sourceMappingURL=search-place-photo.dto.js.map

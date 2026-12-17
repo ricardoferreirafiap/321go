@@ -28,6 +28,7 @@ class CreateOrcamentoDto {
     voos;
     hospedagem;
     roteiro;
+    fotoRoteiro;
     promptRoteiroIA;
     dayByDay;
     transporte;
@@ -125,6 +126,12 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], CreateOrcamentoDto.prototype, "roteiro", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    (0, class_validator_1.MaxLength)(3500000),
+    __metadata("design:type", String)
+], CreateOrcamentoDto.prototype, "fotoRoteiro", void 0);
 __decorate([
     (0, class_validator_1.IsOptional)(),
     (0, class_validator_1.IsString)(),

@@ -28,6 +28,7 @@ export declare class OrcamentosController {
         voos: unknown[];
         hospedagem: unknown[];
         roteiro: string;
+        fotoRoteiro: string | null;
         dayByDay: unknown[];
         transporte: unknown[];
         restaurante: unknown[];
@@ -59,6 +60,7 @@ export declare class OrcamentosController {
         voos: unknown[];
         hospedagem: unknown[];
         roteiro: string;
+        fotoRoteiro: string | null;
         dayByDay: unknown[];
         transporte: unknown[];
         restaurante: unknown[];
@@ -90,6 +92,7 @@ export declare class OrcamentosController {
         voos: unknown[];
         hospedagem: unknown[];
         roteiro: string;
+        fotoRoteiro: string | null;
         dayByDay: unknown[];
         transporte: unknown[];
         restaurante: unknown[];
@@ -121,6 +124,7 @@ export declare class OrcamentosController {
         voos: unknown[];
         hospedagem: unknown[];
         roteiro: string;
+        fotoRoteiro: string | null;
         dayByDay: unknown[];
         transporte: unknown[];
         restaurante: unknown[];
@@ -152,6 +156,7 @@ export declare class OrcamentosController {
         voos: unknown[];
         hospedagem: unknown[];
         roteiro: string;
+        fotoRoteiro: string | null;
         dayByDay: unknown[];
         transporte: unknown[];
         restaurante: unknown[];
@@ -183,6 +188,7 @@ export declare class OrcamentosController {
         voos: unknown[];
         hospedagem: unknown[];
         roteiro: string;
+        fotoRoteiro: string | null;
         dayByDay: unknown[];
         transporte: unknown[];
         restaurante: unknown[];

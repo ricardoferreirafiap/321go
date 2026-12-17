@@ -14,6 +14,7 @@ export declare class CreateOrcamentoDto {
     voos?: unknown[];
     hospedagem?: unknown[];
     roteiro?: string;
+    fotoRoteiro?: string | null;
     promptRoteiroIA?: string;
     dayByDay?: unknown[];
     transporte?: unknown[];

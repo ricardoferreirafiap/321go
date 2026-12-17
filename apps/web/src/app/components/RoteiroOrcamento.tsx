@@ -2,16 +2,17 @@ import { useParams } from "react-router";
 import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import {
-  Share2, X, Mail, MessageCircle, Car, MapPin, Globe,
+  Share2, Mail, MessageCircle, Car, MapPin, Globe,
   Phone, Mail as MailIcon, Calendar, Bed, Star, Coffee,
   ExternalLink, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, ShieldCheck
 } from "lucide-react";
 import { JSX, useEffect, useState } from "react";
 import { listarFuncionarios, type Funcionario } from "../data/funcionariosApi";
-import { buscarOrcamentoPublico } from "../data/orcamentosApi";
+import { atualizarOrcamento, buscarOrcamentoPublico } from "../data/orcamentosApi";
 import DestinationPhoto from "./DestinationPhoto";
 import {
   obterFuncionariosDoCache,
+  obterRoteiroDoCache,
   prepararRoteiroSemAnexos,
   salvarFuncionariosNoCache,
   salvarRoteiroNoCache,
@@ -1045,6 +1046,16 @@ export default function RoteiroOrcamento() {
         }
       }
 
+      const cacheOffline = await obterRoteiroDoCache(numero);
+      if (cacheOffline?.value) {
+        const cachedRoteiro = prepararRoteiroSemAnexos(cacheOffline.value);
+        if (active) {
+          setOrc(cachedRoteiro);
+          setCarregando(false);
+          carregouDoLocal = true;
+        }
+      }
+
       try {
         const orcamentoApi = await buscarOrcamentoPublico(numero);
         await salvarRoteiroNoCache(orcamentoApi);
@@ -1479,14 +1490,19 @@ export default function RoteiroOrcamento() {
             Check-in: {formatarDataCurta(dataCheckinPrincipal)} | Check-out: {formatarDataCurta(dataCheckoutPrincipal)}
           </p>
         </div>
-        <button onClick={() => window.close()} className="p-2 text-[#0a0534] hover:text-[#e07b20] transition-colors">
-          <X className="w-5 h-5" />
-        </button>
       </div>
 
       {destinoPrincipal !== "Destino da viagem" && (
         <div className="mx-auto max-w-4xl">
-          <DestinationPhoto destination={destinoPrincipal} />
+          <DestinationPhoto
+            destination={destinoPrincipal}
+            selectedPhoto={orc.fotoRoteiro}
+            onPhotoChange={async (fotoRoteiro) => {
+              const atualizado = await atualizarOrcamento(orc.id, { fotoRoteiro });
+              setOrc(atualizado);
+              await salvarRoteiroNoCache(atualizado);
+            }}
+          />
         </div>
       )}
 

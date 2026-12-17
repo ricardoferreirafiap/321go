@@ -31,6 +31,7 @@ export class OrcamentosRepository {
     voos: true,
     hospedagem: true,
     roteiro: true,
+    fotoRoteiro: true,
     promptRoteiroIa: true,
     dayByDay: true,
     transporte: true,
@@ -48,12 +49,26 @@ export class OrcamentosRepository {
     documentosExperiencias: true,
   } as const;
 
-  private getReadSelect(includeDocumentosExperiencias = true) {
-    if (includeDocumentosExperiencias) {
+  private getReadSelect(includeDocumentosExperiencias = true, includeFotoRoteiro = true) {
+    if (includeDocumentosExperiencias && includeFotoRoteiro) {
       return this.baseReadSelect;
     }
 
-    const { documentosExperiencias: _documentosExperiencias, ...select } = this.baseReadSelect;
+    if (!includeDocumentosExperiencias && includeFotoRoteiro) {
+      const { documentosExperiencias: _documentosExperiencias, ...select } = this.baseReadSelect;
+      return select;
+    }
+
+    if (includeDocumentosExperiencias && !includeFotoRoteiro) {
+      const { fotoRoteiro: _fotoRoteiro, ...select } = this.baseReadSelect;
+      return select;
+    }
+
+    const {
+      documentosExperiencias: _documentosExperiencias,
+      fotoRoteiro: _fotoRoteiro,
+      ...select
+    } = this.baseReadSelect;
     return select;
   }
 
@@ -70,7 +85,7 @@ export class OrcamentosRepository {
 
   findAll(includeDocumentosExperiencias = false) {
     return this.prisma.orcamento.findMany({
-      select: this.getReadSelect(includeDocumentosExperiencias),
+      select: this.getReadSelect(includeDocumentosExperiencias, false),
       orderBy: { criadoEm: 'desc' },
     });
   }
@@ -114,6 +129,7 @@ export class OrcamentosRepository {
         voos: this.toJsonCreateValue(dto.voos),
         hospedagem: this.toJsonCreateValue(dto.hospedagem),
         roteiro: dto.roteiro ?? null,
+        fotoRoteiro: dto.fotoRoteiro ?? null,
         promptRoteiroIa: dto.promptRoteiroIA ?? null,
         dayByDay: this.toJsonCreateValue(dto.dayByDay),
         transporte: this.toJsonCreateValue(dto.transporte),
@@ -152,6 +168,7 @@ export class OrcamentosRepository {
         voos: this.toJsonUpdateValue(dto.voos),
         hospedagem: this.toJsonUpdateValue(dto.hospedagem),
         roteiro: dto.roteiro ?? undefined,
+        fotoRoteiro: dto.fotoRoteiro === undefined ? undefined : dto.fotoRoteiro,
         promptRoteiroIa: dto.promptRoteiroIA ?? undefined,
         dayByDay: this.toJsonUpdateValue(dto.dayByDay),
         transporte: this.toJsonUpdateValue(dto.transporte),

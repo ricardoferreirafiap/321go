@@ -159,6 +159,7 @@ export declare class OrcamentosRepository {
         voos: Prisma.JsonValue;
         hospedagem: Prisma.JsonValue;
         roteiro: string | null;
+        fotoRoteiro: string | null;
         dayByDay: Prisma.JsonValue;
         transporte: Prisma.JsonValue;
         restaurante: Prisma.JsonValue;
@@ -192,6 +193,7 @@ export declare class OrcamentosRepository {
         voos: Prisma.JsonValue;
         hospedagem: Prisma.JsonValue;
         roteiro: string | null;
+        fotoRoteiro: string | null;
         dayByDay: Prisma.JsonValue;
         transporte: Prisma.JsonValue;
         restaurante: Prisma.JsonValue;

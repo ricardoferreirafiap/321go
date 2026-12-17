@@ -25,6 +25,7 @@ type OrcamentoResponseDto = {
     voos: unknown[];
     hospedagem: unknown[];
     roteiro: string;
+    fotoRoteiro: string | null;
     dayByDay: unknown[];
     transporte: unknown[];
     restaurante: unknown[];

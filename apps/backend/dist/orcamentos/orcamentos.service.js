@@ -70,6 +70,7 @@ let OrcamentosService = class OrcamentosService {
             voos: Array.isArray(item.voos) ? item.voos : [],
             hospedagem: Array.isArray(item.hospedagem) ? item.hospedagem : [],
             roteiro: item.roteiro ?? '',
+            fotoRoteiro: item.fotoRoteiro ?? null,
             dayByDay: Array.isArray(item.dayByDay) ? item.dayByDay : [],
             transporte: Array.isArray(item.transporte) ? item.transporte : [],
             restaurante: Array.isArray(item.restaurante) ? item.restaurante : [],
@@ -206,6 +207,7 @@ let OrcamentosService = class OrcamentosService {
             promptPerfilViagemIA: dto.promptPerfilViagemIA?.trim() || undefined,
             promptRoteiroIA: dto.promptRoteiroIA?.trim() || undefined,
             formaPagamento: dto.formaPagamento?.trim() || undefined,
+            fotoRoteiro: dto.fotoRoteiro === undefined ? undefined : dto.fotoRoteiro?.trim() || null,
             publicToken: dto.publicToken?.trim() || undefined,
         };
         try {

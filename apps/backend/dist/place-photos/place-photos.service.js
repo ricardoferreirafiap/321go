@@ -19,7 +19,7 @@ let PlacePhotosService = class PlacePhotosService {
     }
     async search(dto) {
         const place = dto.place.trim();
-        const photo = await this.placePhotosRepository.searchDestinationPhoto(place);
+        const photo = await this.placePhotosRepository.searchDestinationPhoto(place, dto.exclude);
         return {
             photo,
             totalPlaces: photo ? 1 : 0,

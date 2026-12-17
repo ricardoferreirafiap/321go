@@ -1,8 +1,14 @@
 export declare class PlacePhotosRepository {
-    private readonly wikimediaApiUrl;
-    searchDestinationPhoto(place: string): Promise<string | null>;
+    private readonly logger;
+    private readonly photoCache;
+    private readonly photoCacheTtlMs;
+    searchDestinationPhoto(place: string, excludedPhoto?: string): Promise<string | null>;
     private buildDestinationCandidates;
-    private searchWikipediaSummary;
-    private searchWikimediaCommons;
+    private searchWikipediaArticleImages;
+    private searchWikipediaImageInfo;
+    private searchRelatedWikipediaArticles;
+    private normalizeSearchText;
+    private rankDestinationImages;
+    private scoreDestinationImage;
     private request;
 }

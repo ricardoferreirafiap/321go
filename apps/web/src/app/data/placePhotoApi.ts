@@ -8,7 +8,7 @@ export interface PlacePhotoResult {
 
 const API_BASE_URL = API_CONFIG.apiBase;
 
-async function requestPlacePhoto(destination: string): Promise<PlacePhotoResult> {
+async function requestPlacePhoto(destination: string, exclude?: string): Promise<PlacePhotoResult> {
   const normalizedDestination = String(destination || "").trim();
 
   if (!normalizedDestination) {
@@ -19,7 +19,10 @@ async function requestPlacePhoto(destination: string): Promise<PlacePhotoResult>
 
   try {
     response = await fetch(
-      `${API_BASE_URL}/place-photo?place=${encodeURIComponent(normalizedDestination)}`,
+      `${API_BASE_URL}/place-photo?${new URLSearchParams({
+        place: normalizedDestination,
+        ...(exclude ? { exclude } : {}),
+      })}`,
       {
         method: "GET",
         cache: "no-store",
@@ -50,8 +53,8 @@ async function requestPlacePhoto(destination: string): Promise<PlacePhotoResult>
   return body;
 }
 
-export async function buscarFotoDestino(destination: string): Promise<string | null> {
-  const body = await requestPlacePhoto(destination);
+export async function buscarFotoDestino(destination: string, exclude?: string): Promise<string | null> {
+  const body = await requestPlacePhoto(destination, exclude);
   return body.photo ?? null;
 }
 

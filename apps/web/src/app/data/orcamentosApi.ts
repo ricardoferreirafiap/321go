@@ -55,6 +55,7 @@ export interface Orcamento {
   voos?: any[];
   hospedagem?: any[];
   roteiro?: string;
+  fotoRoteiro?: string | null;
   dayByDay?: any[];
   transporte?: any[];
   restaurante?: any[];
@@ -179,13 +180,11 @@ export function buscarOrcamentoPorNumero(numero: string) {
 export function buscarOrcamentoPublico(publicToken: string) {
   const value = String(publicToken || '').trim();
 
-  return request<Orcamento>(`/orcamentos/public/${encodeURIComponent(value)}`).catch((error) => {
-    if (/^\d+$/.test(value)) {
-      return buscarOrcamentoPorNumero(value);
-    }
+  if (/^\d+$/.test(value)) {
+    return buscarOrcamentoPorNumero(value);
+  }
 
-    throw error;
-  });
+  return request<Orcamento>(`/orcamentos/public/${encodeURIComponent(value)}`);
 }
 
 export function criarOrcamento(payload: OrcamentoPayload) {

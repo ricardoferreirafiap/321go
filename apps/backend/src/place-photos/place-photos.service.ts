@@ -9,7 +9,7 @@ export class PlacePhotosService {
 
   async search(dto: SearchPlacePhotoDto): Promise<PlacePhotoResponseDto> {
     const place = dto.place.trim();
-    const photo = await this.placePhotosRepository.searchDestinationPhoto(place);
+    const photo = await this.placePhotosRepository.searchDestinationPhoto(place, dto.exclude);
 
     return {
       photo,

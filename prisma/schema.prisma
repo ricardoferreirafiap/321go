@@ -24,6 +24,7 @@ model Orcamento {
   voos            Json         @default("[]")
   hospedagem      Json         @default("[]")
   roteiro         String?
+  fotoRoteiro     String?      @map("foto_roteiro")
   promptRoteiroIa String?      @map("prompt_roteiro_ia")
   dayByDay        Json         @map("day_by_day") @default("[]")
   transporte      Json         @default("[]")
