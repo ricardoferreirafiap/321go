@@ -15,6 +15,7 @@ import { CountsModule } from './counts/counts.module';
 import { AiModule } from './ai/ai.module';
 import { EventosModule } from './eventos/eventos.module';
 import { LocationsModule } from './locations/locations.module';
+import { PlacePhotosModule } from './place-photos/place-photos.module';
 import { RequestLoggingMiddleware } from './common/middleware/request-logging.middleware';
 
 const envFilePath = [
@@ -44,6 +45,7 @@ const envFilePath = [
     AiModule,
     EventosModule,
     LocationsModule,
+    PlacePhotosModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -9,6 +9,7 @@ import {
 import { JSX, useEffect, useState } from "react";
 import { listarFuncionarios, type Funcionario } from "../data/funcionariosApi";
 import { buscarOrcamentoPublico } from "../data/orcamentosApi";
+import DestinationPhoto from "./DestinationPhoto";
 import {
   obterFuncionariosDoCache,
   prepararRoteiroSemAnexos,
@@ -1482,6 +1483,12 @@ export default function RoteiroOrcamento() {
           <X className="w-5 h-5" />
         </button>
       </div>
+
+      {destinoPrincipal !== "Destino da viagem" && (
+        <div className="mx-auto max-w-4xl">
+          <DestinationPhoto destination={destinoPrincipal} />
+        </div>
+      )}
 
       {fotoPacoteDestaque && (
         <div className="mb-6 overflow-hidden rounded-xl border border-cyan-100 bg-white shadow-sm">

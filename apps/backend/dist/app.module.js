@@ -57,6 +57,7 @@ const counts_module_1 = require("./counts/counts.module");
 const ai_module_1 = require("./ai/ai.module");
 const eventos_module_1 = require("./eventos/eventos.module");
 const locations_module_1 = require("./locations/locations.module");
+const place_photos_module_1 = require("./place-photos/place-photos.module");
 const request_logging_middleware_1 = require("./common/middleware/request-logging.middleware");
 const envFilePath = [
     path.resolve(__dirname, '../../../.env'),
@@ -91,6 +92,7 @@ exports.AppModule = AppModule = __decorate([
             ai_module_1.AiModule,
             eventos_module_1.EventosModule,
             locations_module_1.LocationsModule,
+            place_photos_module_1.PlacePhotosModule,
         ],
     })
 ], AppModule);
