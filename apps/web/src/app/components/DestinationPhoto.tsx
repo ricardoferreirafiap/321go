@@ -116,8 +116,22 @@ export default function DestinationPhoto({
   const photoUrlRef = useRef<string | null>(null);
   const photoSourceRef = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoMenuRef = useRef<HTMLDivElement>(null);
 
   const hasDestination = useMemo(() => normalizeDestination(destination).length > 0, [destination]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    function handleOutsideClick(event: PointerEvent) {
+      if (event.target instanceof Node && !photoMenuRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("pointerdown", handleOutsideClick);
+    return () => document.removeEventListener("pointerdown", handleOutsideClick);
+  }, [menuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -209,7 +223,6 @@ export default function DestinationPhoto({
       await onPhotoChange(preparedPhoto);
       photoSourceRef.current = null;
       setMenuOpen(false);
-      setPhotoLink("");
     } catch (error) {
       setPhotoError(error instanceof Error ? error.message : "Não foi possível salvar a foto.");
     } finally {
@@ -277,7 +290,7 @@ export default function DestinationPhoto({
             loading="lazy"
           />
         )}
-        <div className="absolute left-3 top-3">
+        <div ref={photoMenuRef} className="absolute left-3 top-3">
           <button
             type="button"
             onClick={() => {
