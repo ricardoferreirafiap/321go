@@ -10,8 +10,11 @@ export class RequestLoggingMiddleware implements NestMiddleware {
     const startedAt = Date.now();
     const sourceSuffix = this.buildSourceSuffix(req);
     const requestIdSuffix = this.buildRequestIdSuffix(req);
+    const documentSuffix = this.buildDocumentAnalysisSuffix(req);
 
-    this.logger.log(`[${method}] ${originalUrl}${requestIdSuffix}${sourceSuffix} - ${ip || 'unknown-ip'} started`);
+    this.logger.log(
+      `[${method}] ${originalUrl}${requestIdSuffix}${sourceSuffix}${documentSuffix} - ${ip || 'unknown-ip'} started`,
+    );
 
     res.on('finish', () => {
       const duration = Date.now() - startedAt;
@@ -49,8 +52,33 @@ export class RequestLoggingMiddleware implements NestMiddleware {
   private isAiChatRoute(req: Request): boolean {
     return (
       req.method === 'POST' &&
-      /\/api\/ai(?:\/(chat|documentos\/analisar|wonderful\/conversacional))?\/?$/i.test(String(req.originalUrl || ''))
+      /\/api\/ai(?:\/(chat|documentos\/analisar|wonderful\/(documentos\/analisar|conversacional)))?\/?$/i.test(
+        String(req.originalUrl || ''),
+      )
     );
+  }
+
+  private buildDocumentAnalysisSuffix(req: Request): string {
+    if (req.method !== 'POST' || !/\/api\/ai\/wonderful\/documentos\/analisar\/?$/i.test(String(req.originalUrl || ''))) {
+      return '';
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const attachments = Array.isArray(body.arquivos) ? body.arquivos : [];
+    const attachmentCharacterCounts = attachments.map((attachment) => {
+      if (!attachment || typeof attachment !== 'object') {
+        return 0;
+      }
+
+      const content = (attachment as Record<string, unknown>).conteudo;
+      return typeof content === 'string' ? content.length : 0;
+    });
+
+    return ` documentAnalysis={contentLength:${req.header('content-length') || 'unknown'},parsedBytes:${Buffer.byteLength(
+      JSON.stringify(body),
+    )},hasPrompt:${typeof body.prompt === 'string'},attachmentCount:${attachments.length},attachmentCharacters:[${attachmentCharacterCounts.join(
+      ',',
+    )}]}`;
   }
 
   private extractSource(body: unknown): string {

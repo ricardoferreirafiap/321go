@@ -78,6 +78,10 @@ webhook separado; se omitida, o webhook geral recebe o identificador de contexto
 Publique/ative a variante do agente que reconhece `analise_arquivos_voucher` antes de testar
 essa análise em produção.
 
+O backend aceita corpos JSON de até 80 MB para acomodar até três anexos documentais. O limite
+de requisição do proxy ou da plataforma que recebe chamadas do frontend também deve permitir
+esse tamanho; os logs da rota registram apenas tamanhos e contagens, nunca o conteúdo dos arquivos.
+
 Instruções recomendadas para essa variante: ao receber `tipoSolicitacao:
 analise_arquivos_voucher`, analisar todos os anexos e preencher todas as chaves do JSON
 definido em `prompt`, preservando seus nomes e tipos. Usar somente informações explícitas,

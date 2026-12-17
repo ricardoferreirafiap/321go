@@ -19,9 +19,9 @@ if (!bigIntPrototype.toJSON) {
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
-  // Permite salvar orçamentos com anexos em base64 sem estourar o parser padrão (~100kb).
-  app.useBodyParser('json', { limit: '25mb' });
-  app.useBodyParser('urlencoded', { extended: true, limit: '25mb' });
+  // Suporta até três anexos documentais de 24 MB (limite validado pelo DTO).
+  app.useBodyParser('json', { limit: '80mb' });
+  app.useBodyParser('urlencoded', { extended: true, limit: '80mb' });
 
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new HttpExceptionFilter());

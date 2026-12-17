@@ -145,6 +145,25 @@ export class AiRepository {
     const payload = payloadOverride || this.buildWonderfulPayload(messages, source);
     const timingProfile = this.resolveWonderfulTimingProfile(source, payload);
     const shouldLogWebhookDebug = String(process.env.WONDERFUL_DEBUG_PAYLOAD || '').trim() === '1';
+    const serializedPayload = JSON.stringify(payload);
+
+    if (payload.tipoSolicitacao === 'analise_arquivos_voucher') {
+      const attachments = Array.isArray(payload.arquivos) ? payload.arquivos : [];
+      console.log('[Wonderful][DocumentAnalysis][RequestMetadata]', {
+        contentType: 'application/json',
+        payloadBytes: Buffer.byteLength(serializedPayload),
+        payloadKeys: Object.keys(payload),
+        tipoSolicitacao: payload.tipoSolicitacao,
+        attachmentCount: attachments.length,
+        attachmentCharacters: attachments.map((attachment) => {
+          if (!attachment || typeof attachment !== 'object') {
+            return 0;
+          }
+          const content = (attachment as Record<string, unknown>).conteudo;
+          return typeof content === 'string' ? content.length : 0;
+        }),
+      });
+    }
 
     if (shouldLogWebhookDebug) {
       console.log('[Wonderful][Webhook][Request]', {
@@ -162,7 +181,7 @@ export class AiRepository {
           'Content-Type': 'application/json',
           ...(webhookSecret ? { 'X-Webhook-Secret': webhookSecret } : {}),
         },
-        body: JSON.stringify(payload),
+        body: serializedPayload,
       });
     } catch (error) {
       const cause = error instanceof Error ? error.cause : undefined;
@@ -182,6 +201,13 @@ export class AiRepository {
     }
 
     const createParsed = await this.readPayload<WonderfulWebhookCreateResponse>(createResponse);
+    if (payload.tipoSolicitacao === 'analise_arquivos_voucher') {
+      console.log('[Wonderful][DocumentAnalysis][CreateTaskMetadata]', {
+        status: createResponse.status,
+        ok: createResponse.ok,
+        responseBytes: Buffer.byteLength(createParsed.text),
+      });
+    }
     if (shouldLogWebhookDebug) {
       console.log('[Wonderful][Webhook][CreateTask]', {
         status: createResponse.status,
