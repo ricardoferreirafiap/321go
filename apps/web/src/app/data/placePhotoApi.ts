@@ -22,6 +22,7 @@ async function requestPlacePhoto(destination: string): Promise<PlacePhotoResult>
       `${API_BASE_URL}/place-photo?place=${encodeURIComponent(normalizedDestination)}`,
       {
         method: "GET",
+        cache: "no-store",
         headers: {
           "Content-Type": "application/json",
         },

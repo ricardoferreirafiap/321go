@@ -5,9 +5,9 @@
   "scripts": {
     "prisma:generate": "prisma generate --schema ../../prisma/schema.prisma",
     "build": "npm run prisma:generate && nest build",
-    "start": "node dist/main.js",
-    "start:dev": "nest start --watch",
-    "start:debug": "nest start --debug --watch",
+    "start": "NODE_USE_SYSTEM_CA=1 node dist/main.js",
+    "start:dev": "NODE_USE_SYSTEM_CA=1 nest start --watch",
+    "start:debug": "NODE_USE_SYSTEM_CA=1 nest start --debug --watch",
     "lint": "eslint . --ext .ts",
     "test:roteiro-parser": "npm run build && node --test dist/ai/roteiro-completo.parser.spec.js"
   },

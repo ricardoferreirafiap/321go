@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { buscarFotoDestino } from "../data/placePhotoApi";
 
 type DestinationPhotoProps = {
@@ -15,11 +16,15 @@ function normalizeDestination(destination: string) {
   return String(destination || "").trim().toLowerCase();
 }
 
-async function getDestinationPhoto(destination: string) {
+async function getDestinationPhoto(destination: string, forceRefresh = false) {
   const cacheKey = normalizeDestination(destination);
 
   if (!cacheKey) {
     return null;
+  }
+
+  if (forceRefresh) {
+    photoCache.delete(cacheKey);
   }
 
   if (photoCache.has(cacheKey)) {
@@ -33,7 +38,9 @@ async function getDestinationPhoto(destination: string) {
 
   const request = buscarFotoDestino(destination)
     .then((photoUrl) => {
-      photoCache.set(cacheKey, photoUrl);
+      if (photoUrl) {
+        photoCache.set(cacheKey, photoUrl);
+      }
       inFlightCache.delete(cacheKey);
       return photoUrl;
     })
@@ -49,7 +56,7 @@ async function getDestinationPhoto(destination: string) {
 export default function DestinationPhoto({ destination }: DestinationPhotoProps) {
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [refreshCount, setRefreshCount] = useState(0);
 
   const hasDestination = useMemo(() => normalizeDestination(destination).length > 0, [destination]);
 
@@ -59,24 +66,23 @@ export default function DestinationPhoto({ destination }: DestinationPhotoProps)
     async function loadPhoto() {
       if (!hasDestination) {
         setPhotoUrl(null);
-        setError(null);
         setLoading(false);
         return;
       }
 
       setLoading(true);
-      setError(null);
 
       try {
-        const photo = await getDestinationPhoto(destination);
+        const photo = await getDestinationPhoto(destination, refreshCount > 0);
         if (active) {
-          setPhotoUrl(photo);
+          if (photo) {
+            setPhotoUrl(photo);
+          } else if (refreshCount === 0) {
+            setPhotoUrl(null);
+          }
         }
-      } catch (err) {
-        if (active) {
-          setPhotoUrl(null);
-          setError(err instanceof Error ? err.message : "Erro ao carregar foto do destino.");
-        }
+      } catch {
+        // Keep the current image or the default image when the lookup fails.
       } finally {
         if (active) {
           setLoading(false);
@@ -89,29 +95,32 @@ export default function DestinationPhoto({ destination }: DestinationPhotoProps)
     return () => {
       active = false;
     };
-  }, [destination, hasDestination]);
-
-  if (loading) {
-    return (
-      <div className="mb-6">
-        <div className="h-56 w-full animate-pulse rounded-2xl bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100" />
-      </div>
-    );
-  }
+  }, [destination, hasDestination, refreshCount]);
 
   return (
     <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 shadow-sm">
-      <img
-        src={photoUrl || DEFAULT_TRAVEL_IMAGE}
-        alt={destination ? `Foto de ${destination}` : "Foto de destino"}
-        className="h-56 w-full object-cover"
-        loading="lazy"
-      />
-      {error && (
-        <div className="border-t border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          Não foi possível carregar a foto da API. Exibindo imagem padrão.
-        </div>
-      )}
+      <div className="relative">
+        {loading && !photoUrl ? (
+          <div className="h-56 w-full animate-pulse bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100" />
+        ) : (
+          <img
+            src={photoUrl || DEFAULT_TRAVEL_IMAGE}
+            alt={destination ? `Foto de ${destination}` : "Foto de destino"}
+            className="h-56 w-full object-cover"
+            loading="lazy"
+          />
+        )}
+        <button
+          type="button"
+          onClick={() => setRefreshCount((count) => count + 1)}
+          disabled={loading || !hasDestination}
+          aria-label={`Atualizar foto de ${destination}`}
+          title="Atualizar foto"
+          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-transparent text-white/75 transition hover:bg-black/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+        </button>
+      </div>
     </div>
   );
 }

@@ -14,19 +14,68 @@ type WikimediaImageResponse = {
   };
 };
 
+type WikipediaSummaryResponse = {
+  originalimage?: { source?: string };
+  thumbnail?: { source?: string };
+};
+
 @Injectable()
 export class PlacePhotosRepository {
   private readonly wikimediaApiUrl = 'https://commons.wikimedia.org/w/api.php';
 
   async searchDestinationPhoto(place: string): Promise<string | null> {
+    const candidates = this.buildDestinationCandidates(place);
+
+    for (const candidate of candidates) {
+      for (const language of ['pt', 'en']) {
+        const photo = await this.searchWikipediaSummary(candidate, language);
+        if (photo) return photo;
+      }
+    }
+
+    for (const candidate of candidates) {
+      const photo = await this.searchWikimediaCommons(candidate);
+      if (photo) return photo;
+    }
+
+    return null;
+  }
+
+  private buildDestinationCandidates(place: string): string[] {
+    const normalizedPlace = place.trim();
+    const withoutTrailingQualifier = normalizedPlace.replace(/\s*\([^)]*\)\s*$/, '').trim();
+    const parts = withoutTrailingQualifier
+      .split(',')
+      .map((part) => part.trim())
+      .filter(Boolean);
+
+    return Array.from(new Set([normalizedPlace, withoutTrailingQualifier, parts[0]].filter(Boolean)));
+  }
+
+  private async searchWikipediaSummary(place: string, language: string): Promise<string | null> {
+    const title = place.replace(/\s+/g, '_');
+    const url = new URL(
+      `https://${language}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+    );
+
+    try {
+      const result = await this.request<WikipediaSummaryResponse>(url);
+      const photo = result.originalimage?.source || result.thumbnail?.source || '';
+      return photo.startsWith('https://') ? photo : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async searchWikimediaCommons(place: string): Promise<string | null> {
     const searchUrl = new URL(this.wikimediaApiUrl);
     searchUrl.search = new URLSearchParams({
       action: 'query',
       format: 'json',
       list: 'search',
       srnamespace: '6',
-      srlimit: '5',
-      srsearch: `filetype:bitmap ${place} landscape travel`,
+      srlimit: '10',
+      srsearch: `filetype:bitmap "${place}"`,
     }).toString();
 
     const searchResponse = await this.request<WikimediaSearchResponse>(searchUrl);
@@ -38,11 +87,12 @@ export class PlacePhotosRepository {
       return null;
     }
 
+    const imageTitles = titles.slice(0, 5);
     const imageUrl = new URL(this.wikimediaApiUrl);
     imageUrl.search = new URLSearchParams({
       action: 'query',
       format: 'json',
-      titles: titles.join('|'),
+      titles: imageTitles.join('|'),
       prop: 'imageinfo',
       iiprop: 'url',
       iiurlwidth: '1600',
@@ -73,6 +123,9 @@ export class PlacePhotosRepository {
     }
 
     if (!response.ok) {
+      if (response.status === 404) {
+        throw new Error('Imagem do destino não encontrada.');
+      }
       throw new ServiceUnavailableException('O serviço de fotos de destinos está indisponível.');
     }
 
