@@ -1792,7 +1792,10 @@ export default function Roteiros() {
     const destinosTexto = destinosDosVoos.length > 0 ? destinosDosVoos.join(", ") : "";
     const destinosPacotesTexto = destinosDosPacotes.length > 0 ? destinosDosPacotes.join(", ") : "";
 
-    const diretrizesAdicionais = [promptRoteiroUsuario, promptPerfilViagemLimpo]
+    const instrucoesUsuario = [
+      promptRoteiroUsuario ? `Prompt para sugestão do roteiro:\n${promptRoteiroUsuario}` : "",
+      promptPerfilViagemLimpo ? `Preferências da viagem:\n${promptPerfilViagemLimpo}` : "",
+    ]
       .filter(Boolean)
       .join("\n\n");
 
@@ -1814,7 +1817,6 @@ export default function Roteiros() {
       montarSecao("- Dias e atividades já definidos no Day by Day:", dayByDayResumo),
       passageirosResumo.length > 0 ? `- Passageiros: ${passageirosResumo.join(", ")}` : "",
       montarSecao("- Perfil da viagem selecionado:", perfilViagemResumo),
-      diretrizesAdicionais ? `- Instruções adicionais do usuário:\n${diretrizesAdicionais}` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -1824,15 +1826,15 @@ export default function Roteiros() {
 Contexto da viagem:
 ${contextoPrompt}
 
+${instrucoesUsuario ? `Instruções personalizadas do usuário (leia e aplique ao roteiro):\n${instrucoesUsuario}\n` : ""}
 Regras:
-- Use somente os dados do contexto.
-- Não invente hotéis, voos, horários, atrações ou reservas que não estejam informados.
+- Atenda às instruções personalizadas do usuário sempre que forem compatíveis com os compromissos já cadastrados e com a precisão factual.
+- Não apresente como confirmados hotéis, voos, horários, atrações ou reservas que não estejam informados. Quando uma instrução pedir sugestões, inclua-as claramente como sugestões, sem tratá-las como reservas ou compromissos confirmados.
 - Considere o Day by Day já definido como compromisso do viajante: preserve cada data, horário e atividade informada; não remova, substitua ou transfira esses itens para outro dia.
 - Enriqueça cada dia existente com sugestões complementares compatíveis, sem alterar os compromissos informados. Nas atividades novas, comece a descrição com "Sugestão IA:".
 - Inclua no roteiro final todos os dias definidos no Day by Day, usando a data e o título de cada dia.
 - No dia a dia, use o cabeçalho "Dia [número] - [data DD/MM/AAAA, se houver] - [título]" para cada dia.
 - Se não houver um Day by Day definido, proponha uma sequência coerente com as datas e informações disponíveis.
-- Siga as instruções adicionais do usuário, inclusive pedidos para incluir, priorizar ou evitar itens no roteiro.
 - Escreva apenas em português do Brasil.
 - Se algum dado não existir, siga o roteiro sem citar ausência de dados.
 
