@@ -41,9 +41,13 @@ let AiRepository = class AiRepository {
             throw new AiRepositoryError('Webhook da Wonderful nao configurado. Defina WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL ou WONDERFUL_WEBHOOK_URL.', 'WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_MISSING', 500);
         }
         const documentAnalysisPrompt = [
-            'SOLICITACAO: Analise os arquivos anexados e preencha os campos do voucher de viagem conforme o esquema abaixo.',
-            'Esta tarefa e exclusivamente de leitura e extracao documental. Nao gere roteiro, nao recomende destinos e nao solicite informacoes adicionais.',
-            'Retorne todos os campos solicitados em JSON valido. Para dados ausentes ou ilegiveis, use string vazia; nunca invente nem corrija valores.',
+            'TIPO DE SOLICITACAO: analise_arquivos_voucher.',
+            'Analise todos os arquivos anexados e preencha o voucher usando exatamente o esquema JSON e os nomes de campos definidos no prompt recebido.',
+            'Inclua todas as chaves do esquema, mesmo quando o valor estiver ausente; use o valor vazio definido pelo esquema e preserve os tipos dos campos.',
+            'Esta tarefa e exclusivamente de leitura e extracao documental. Nao gere roteiro, nao recomende destinos, nao responda como agente conversacional e nao solicite informacoes adicionais.',
+            'Use somente informacoes explicitas nos anexos. Nao invente, deduza, corrija nem complete dados. Se documentos divergirem sobre um campo, use o valor vazio desse campo.',
+            'Copie moedas, valores, codigos, nomes e demais textos como aparecem no documento, exceto quando o proprio prompt definir explicitamente um formato, como datas em AAAA-MM-DD ou horarios em HH:MM.',
+            'Retorne somente um objeto JSON valido com todas as chaves do esquema. Nao use Markdown, cercas de codigo, comentarios nem texto antes ou depois do JSON.',
             '',
             prompt,
         ].join('\n');
@@ -730,6 +734,7 @@ let AiRepository = class AiRepository {
             .toLowerCase();
         const requestType = String(payload?.tipoSolicitacao || '').toLowerCase();
         if (requestType === 'analise_voucher' ||
+            requestType === 'analise_arquivos_voucher' ||
             normalizedSource.includes('voucher') ||
             normalizedSource.includes('analise_documento')) {
             return {

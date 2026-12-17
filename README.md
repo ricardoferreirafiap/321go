@@ -75,6 +75,15 @@ analise_arquivos_voucher`, `formatoResposta: json`, `prompt` e `arquivos` ao age
 extração documental, e retornar uma tarefa compatível com a API de polling Wonderful já
 configurada no backend. Configure `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL` para usar um
 webhook separado; se omitida, o webhook geral recebe o identificador de contexto distinto.
+Publique/ative a variante do agente que reconhece `analise_arquivos_voucher` antes de testar
+essa análise em produção.
+
+Instruções recomendadas para essa variante: ao receber `tipoSolicitacao:
+analise_arquivos_voucher`, analisar todos os anexos e preencher todas as chaves do JSON
+definido em `prompt`, preservando seus nomes e tipos. Usar somente informações explícitas,
+manter moedas e valores como aparecem nos documentos (exceto formatos pedidos no prompt),
+usar valores vazios para dados ausentes ou conflitantes e retornar somente o objeto JSON,
+sem roteiro, perguntas, Markdown ou texto adicional.
 
 Para persistir anexos da seção **Vouchers / Ingressos** das experiências, aplique a migration
 `20261216000000_add_experiencias_documentos` no banco antes de anexar novos arquivos.

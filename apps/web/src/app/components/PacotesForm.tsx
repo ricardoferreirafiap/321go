@@ -1054,7 +1054,10 @@ function textoMaisCompleto(...valores: (string | null | undefined)[]): string {
       .sort((a, b) => b.length - a.length)[0] || "";
 }
 
-function extrairJsonDaRespostaIA(resposta: string): Record<string, unknown> {
+function extrairJsonDaRespostaIA(
+  resposta: string,
+  mensagemErro = "A IA nao retornou um JSON valido para preenchimento do voucher.",
+): Record<string, unknown> {
   const normalizada = String(resposta || "")
     .replace(/^```json\s*/i, "")
     .replace(/^```\s*/i, "")
@@ -1088,7 +1091,7 @@ function extrairJsonDaRespostaIA(resposta: string): Record<string, unknown> {
     if (parsedCandidato) return parsedCandidato;
   }
 
-  throw new Error("A IA nao retornou um JSON valido para preenchimento do voucher.");
+  throw new Error(mensagemErro);
 }
 
 function extrairDadosIADeAnalise(analise: string): DadosIAExtraidos {
@@ -3333,7 +3336,10 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
           const data = await analisarDocumentoVoucherIA(prompt, arquivosParaAnalise);
           const provedorUsado = "Wonderful";
 
-          const respostaObjeto = extrairJsonDaRespostaIA(data.reply);
+          const respostaObjeto = extrairJsonDaRespostaIA(
+            data.reply,
+            "O agente Wonderful nao retornou o JSON do voucher. Verifique se a variante analise-arquivos-voucher esta publicada e se o webhook encaminha tipoSolicitacao analise_arquivos_voucher.",
+          );
           const politicaResposta = typeof respostaObjeto.politicaAlteracoesCancelamentos === "string"
             ? respostaObjeto.politicaAlteracoesCancelamentos
             : "";

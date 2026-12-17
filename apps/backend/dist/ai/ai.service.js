@@ -89,6 +89,12 @@ let AiService = class AiService {
             return { reply, provider: 'wonderful' };
         }
         catch (error) {
+            if (error instanceof ai_repository_1.AiRepositoryError && error.code === 'WONDERFUL_MISSING_INFORMATION') {
+                throw new common_1.BadGatewayException({
+                    message: 'O agente Wonderful nao reconheceu a solicitacao analise_arquivos_voucher. Publique/ative a variante de analise de arquivos e configure o webhook para rotear esse tipoSolicitacao.',
+                    code: 'WONDERFUL_DOCUMENT_ANALYSIS_NOT_ROUTED',
+                });
+            }
             this.rethrowAiError(error, 'Falha ao analisar o voucher com a Wonderful.');
         }
     }

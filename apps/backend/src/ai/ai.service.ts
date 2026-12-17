@@ -1,4 +1,10 @@
-import { BadRequestException, HttpException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  HttpException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { AiChatRequestDto } from './dto/ai-chat-request.dto';
 import { AiProvider, AiRepository, AiRepositoryError } from './ai.repository';
 import { AiItineraryRequestDto } from './dto/ai-itinerary-request.dto';
@@ -103,6 +109,14 @@ export class AiService {
       );
       return { reply, provider: 'wonderful' as const };
     } catch (error) {
+      if (error instanceof AiRepositoryError && error.code === 'WONDERFUL_MISSING_INFORMATION') {
+        throw new BadGatewayException({
+          message:
+            'O agente Wonderful nao reconheceu a solicitacao analise_arquivos_voucher. Publique/ative a variante de analise de arquivos e configure o webhook para rotear esse tipoSolicitacao.',
+          code: 'WONDERFUL_DOCUMENT_ANALYSIS_NOT_ROUTED',
+        });
+      }
+
       this.rethrowAiError(error, 'Falha ao analisar o voucher com a Wonderful.');
     }
   }
