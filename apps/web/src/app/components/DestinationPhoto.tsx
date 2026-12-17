@@ -185,7 +185,8 @@ export default function DestinationPhoto({
         signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) {
-        throw new Error("Não foi possível baixar a imagem da Wikipedia para salvar offline.");
+        setPhotoError("Não foi possível baixar a imagem da Wikipedia para salvar offline.");
+        return;
       }
 
       const offlinePhoto = await prepareOfflinePhoto(await response.blob());
@@ -245,7 +246,8 @@ export default function DestinationPhoto({
         signal: AbortSignal.timeout(15000),
       });
       if (!response.ok) {
-        throw new Error("Não foi possível baixar a imagem deste link.");
+        setPhotoError("Não foi possível baixar a imagem deste link.");
+        return;
       }
       const blob = await response.blob();
       await savePhoto(blob);
