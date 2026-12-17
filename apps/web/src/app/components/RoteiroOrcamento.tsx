@@ -2186,10 +2186,7 @@ export default function RoteiroOrcamento() {
                         aria-pressed={ativo}
                         className={`min-w-[92px] shrink-0 rounded-2xl border px-3 py-3 text-left transition-all ${ativo ? "border-[#e07b20] bg-[#0a0534] text-white shadow-md" : "border-slate-200 bg-white text-slate-700 hover:border-[#e07b20] hover:text-[#0a0534]"}`}
                       >
-                        <span className="block text-[11px] font-semibold uppercase tracking-[0.16em] opacity-80">
-                          Dia {idx + 1}
-                        </span>
-                        <span className="mt-1 block text-sm font-bold leading-tight">
+                        <span className="block text-sm font-bold leading-tight">
                           {tituloDia}
                         </span>
                       </button>
