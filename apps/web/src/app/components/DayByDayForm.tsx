@@ -35,6 +35,7 @@ const tiposAtividade = [
   "Evento",
   "Deslocamento",
   "Outro",
+  "Sugestão IA",
 ];
 
 const iconeTipo = (tipo: string) => {

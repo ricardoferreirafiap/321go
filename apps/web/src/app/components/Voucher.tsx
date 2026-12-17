@@ -621,12 +621,21 @@ function extrairDayByDayDoRoteiro(texto: string): DiaRoteiro[] {
     const matchDia = semIndice.match(/^(dia\s*0*\d+)(?:\s*[-:–—]\s*(.+))?$/i);
     if (matchDia) {
       const cabecalhoDia = matchDia[1].replace(/\s+/g, " ").replace(/^dia/i, "Dia");
-      const complemento = String(matchDia[2] || "").trim();
+      let complemento = String(matchDia[2] || "").trim();
+      const dataMatch = complemento.match(/\b(\d{4}-\d{2}-\d{2}|\d{2}\/\d{2}\/\d{4})\b/);
+      const data = dataMatch
+        ? dataMatch[1].includes("/")
+          ? dataMatch[1].split("/").reverse().join("-")
+          : dataMatch[1]
+        : "";
+      if (dataMatch) {
+        complemento = complemento.replace(dataMatch[0], "").replace(/^\s*[-:–—]\s*|\s*[-:–—]\s*$/g, "").trim();
+      }
       const titulo = complemento ? `${cabecalhoDia} - ${complemento}` : cabecalhoDia;
 
       diaAtual = {
         id: baseId + dias.length,
-        data: "",
+        data,
         titulo,
         atividades: [],
       };
@@ -1493,6 +1502,7 @@ export default function Roteiros() {
       transporte,
       restaurante,
       experiencias,
+      dayByDay,
       perfilViagem: perfilViagemSelecionado,
     };
 
@@ -1508,6 +1518,7 @@ export default function Roteiros() {
           transporte: Array.isArray(completo.transporte) ? completo.transporte : transporte,
           restaurante: Array.isArray(completo.restaurante) ? completo.restaurante : restaurante,
           experiencias: Array.isArray(completo.experiencias) ? completo.experiencias : experiencias,
+          dayByDay,
           perfilViagem: Array.isArray(completo.perfilViagem) ? completo.perfilViagem : perfilViagemSelecionado,
         };
 
@@ -1532,18 +1543,6 @@ export default function Roteiros() {
       const base = textoLimpo(value).replace(/\s+/g, " ");
       if (!base) return "";
       return base.length > limite ? `${base.slice(0, limite).trim()}...` : base;
-    };
-    const ehPromptGeradoAutomaticamente = (value: string) => {
-      if (!value) return false;
-      return [
-        "Crie uma sugestão de roteiro de viagem para",
-        "Contexto obrigatório para usar na sugestão",
-        "Formato obrigatório da resposta",
-        "INSTRUÇÕES CRÍTICAS",
-        "Pacotes (resumo):",
-        "Restaurantes (resumo):",
-        "Experiências (resumo):",
-      ].some((trecho) => value.includes(trecho));
     };
     const montarSecao = (titulo: string, linhas: string[]) => {
       const preenchidas = linhas.map((linha) => textoLimpo(linha)).filter(Boolean);
@@ -1767,25 +1766,28 @@ export default function Roteiros() {
       .filter(Boolean);
 
     const promptPerfilViagemLimpo = promptPerfilViagemIA.trim();
-    const promptRoteiroLimpo = promptRoteiroIA.trim();
-    const promptRoteiroUsuario = ehPromptGeradoAutomaticamente(promptRoteiroLimpo) ? "" : promptRoteiroLimpo;
-
-    const resumoBasicoParaCampo = [
-      montarSecao("Pacotes (resumo):", [
-        ...pacotesVooResumo.slice(0, 2),
-        ...pacotesHospedagemResumo.slice(0, 2),
-        ...pacotesIngressoResumo.slice(0, 2),
-      ]),
-      montarSecao("Restaurantes (resumo):", restauranteResumo.slice(0, 3)),
-      montarSecao("Experiências (resumo):", experienciasResumo.slice(0, 3)),
-    ]
-      .filter(Boolean)
-      .join("\n\n");
-
-    const promptParaCampo = [promptRoteiroUsuario, resumoBasicoParaCampo].filter(Boolean).join("\n\n");
-    if (promptParaCampo && promptParaCampo !== promptRoteiroIA) {
-      setPromptRoteiroIA(promptParaCampo);
-    }
+    const promptRoteiroUsuario = promptRoteiroIA.trim();
+    const dayByDayFonte = Array.isArray(orcamentoFonte.dayByDay) ? orcamentoFonte.dayByDay : dayByDay;
+    const dayByDayResumo = dayByDayFonte
+      .map((dia: DiaRoteiro, index: number) => {
+        const atividades = (Array.isArray(dia?.atividades) ? dia.atividades : [])
+          .map((atividade) => {
+            const detalhes = [
+              textoLimpo(atividade?.hora),
+              textoLimpo(atividade?.tipo),
+              textoLimpo(atividade?.descricao),
+            ].filter(Boolean);
+            return detalhes.length > 0 ? `  - ${detalhes.join(" | ")}` : "";
+          })
+          .filter(Boolean);
+        const identificacao = textoLimpo(dia?.titulo) || `Dia ${index + 1}`;
+        const data = textoLimpo(dia?.data);
+        return [
+          `- ${identificacao}${data ? ` | Data: ${data}` : ""}`,
+          ...atividades,
+        ].join("\n");
+      })
+      .filter(Boolean);
 
     const destinosTexto = destinosDosVoos.length > 0 ? destinosDosVoos.join(", ") : "";
     const destinosPacotesTexto = destinosDosPacotes.length > 0 ? destinosDosPacotes.join(", ") : "";
@@ -1809,9 +1811,10 @@ export default function Roteiros() {
       montarSecao("- Vouchers dos Pacotes:", vouchersPacotesResumo),
       montarSecao("- Restaurantes:", restauranteResumo),
       montarSecao("- Experiências:", experienciasResumo),
+      montarSecao("- Dias e atividades já definidos no Day by Day:", dayByDayResumo),
       passageirosResumo.length > 0 ? `- Passageiros: ${passageirosResumo.join(", ")}` : "",
       montarSecao("- Perfil da viagem selecionado:", perfilViagemResumo),
-      diretrizesAdicionais ? `- Diretrizes adicionais para personalizar o roteiro:\n${diretrizesAdicionais}` : "",
+      diretrizesAdicionais ? `- Instruções adicionais do usuário:\n${diretrizesAdicionais}` : "",
     ]
       .filter(Boolean)
       .join("\n");
@@ -1824,6 +1827,12 @@ ${contextoPrompt}
 Regras:
 - Use somente os dados do contexto.
 - Não invente hotéis, voos, horários, atrações ou reservas que não estejam informados.
+- Considere o Day by Day já definido como compromisso do viajante: preserve cada data, horário e atividade informada; não remova, substitua ou transfira esses itens para outro dia.
+- Enriqueça cada dia existente com sugestões complementares compatíveis, sem alterar os compromissos informados. Nas atividades novas, comece a descrição com "Sugestão IA:".
+- Inclua no roteiro final todos os dias definidos no Day by Day, usando a data e o título de cada dia.
+- No dia a dia, use o cabeçalho "Dia [número] - [data DD/MM/AAAA, se houver] - [título]" para cada dia.
+- Se não houver um Day by Day definido, proponha uma sequência coerente com as datas e informações disponíveis.
+- Siga as instruções adicionais do usuário, inclusive pedidos para incluir, priorizar ou evitar itens no roteiro.
 - Escreva apenas em português do Brasil.
 - Se algum dado não existir, siga o roteiro sem citar ausência de dados.
 
@@ -1831,8 +1840,7 @@ Formato da resposta (texto simples):
 Título do roteiro:
 Resumo da viagem:
 Dia a dia sugerido:
-Dia 1 - ...
-Dia 2 - ...
+Dias existentes: mantenha o título e a data informados; liste os compromissos e depois as sugestões complementares.
 Destaques imperdíveis:
 1) ...
 2) ...
@@ -1894,12 +1902,58 @@ Clima:`;
       setRoteiro(roteiroFormatado);
 
       const dayByDayGerado = extrairDayByDayDoRoteiro(roteiroFormatado);
-      if (dayByDayGerado.length > 0) {
+      if (dayByDayGerado.length > 0 && dayByDayFonte.length === 0) {
         setDayByDay(dayByDayGerado);
+      } else if (dayByDayGerado.length > 0) {
+        const diasMesclados = dayByDayFonte.map((dia: DiaRoteiro, index: number) => {
+          const numeroDiaExistente = textoLimpo(dia?.titulo).match(/\bdia\s*0*(\d+)\b/i)?.[1];
+          const dataExistente = textoLimpo(dia.data);
+          const diaGeradoPorData = dataExistente
+            ? dayByDayGerado.find((gerado) => gerado.data && dataExistente === gerado.data)
+            : undefined;
+          const diaGeradoPorNumero = numeroDiaExistente
+            ? dayByDayGerado.find((gerado) => {
+              const numeroDiaGerado = textoLimpo(gerado?.titulo).match(/\bdia\s*0*(\d+)\b/i)?.[1];
+              return numeroDiaGerado === numeroDiaExistente;
+            })
+            : undefined;
+          const diaGerado = diaGeradoPorData ?? diaGeradoPorNumero;
+
+          if (!diaGerado) return dia;
+
+          const atividadesExistentes = Array.isArray(dia.atividades) ? dia.atividades : [];
+          const normalizarDescricao = (descricao: unknown) =>
+            textoLimpo(descricao)
+              .replace(/^sugest[aã]o\s+ia\s*:\s*/i, "")
+              .toLocaleLowerCase();
+          const descricoesExistentes = new Set(
+            atividadesExistentes.map((atividade) => normalizarDescricao(atividade.descricao)),
+          );
+          const sugestoesIA = diaGerado.atividades
+            .filter((atividade) => /^sugest[aã]o\s+ia\s*:/i.test(textoLimpo(atividade.descricao)))
+            .map((atividade) => ({
+              ...atividade,
+              descricao: textoLimpo(atividade.descricao).replace(/^sugest[aã]o\s+ia\s*:\s*/i, ""),
+            }))
+            .filter((atividade) => {
+              const descricao = normalizarDescricao(atividade.descricao);
+              if (!descricao || descricoesExistentes.has(descricao)) return false;
+              descricoesExistentes.add(descricao);
+              return true;
+            })
+            .map((atividade, sugestaoIndex) => ({
+              ...atividade,
+              id: Date.now() + index * 1000 + atividadesExistentes.length + sugestaoIndex,
+              tipo: atividade.tipo || "Sugestão IA",
+            }));
+
+          return {
+            ...dia,
+            atividades: [...atividadesExistentes, ...sugestoesIA],
+          };
+        });
+        setDayByDay(diasMesclados);
       }
-      
-      // Salva para o usuário apenas o prompt base preenchido com os dados do formulário.
-      setPromptRoteiroIA(promptParaCampo || prompt);
     } catch (error) {
       console.error("Falha ao gerar roteiro com IA:", error);
       // Exibe mensagem de erro detalhada com todos os provedores que falharam
@@ -2196,7 +2250,7 @@ Clima:`;
                                     id="prompt-roteiro-ia"
                                     value={promptRoteiroIA}
                                     onChange={(e) => setPromptRoteiroIA(e.target.value)}
-                                    placeholder="Ex.: Roteiro contemplativo com visitas a templos antigos, ritmo lento e muitas atividades de meditação."
+                                    placeholder="Ex.: Roteiro contemplativo, ritmo lento. Inclua uma visita no dia 28 sem alterar os horários cadastrados no Day by Day."
                                     className="mt-1 h-64 w-full resize-none overflow-y-auto rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                                 />
                               </div>
