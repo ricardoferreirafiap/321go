@@ -689,6 +689,7 @@ export default function Roteiros() {
   const [voos, setVoos] = useState<Voo[]>([]);
   const [hospedagem, setHospedagem] = useState<any[]>([]);
   const [roteiro, setRoteiro] = useState<string>("");
+  const [roteiroPreviewVersion, setRoteiroPreviewVersion] = useState(0);
   const [dayByDay, setDayByDay] = useState<any[]>([]);
   const [transporte, setTransporte] = useState<any[]>([]);
   const [gerandoRoteiro, setGerandoRoteiro] = useState(false); // Estado de loading para a IA
@@ -1335,6 +1336,7 @@ export default function Roteiros() {
         const atualizado = await atualizarOrcamento(editando.id, orcComSecoes);
         setEditando(atualizado);
         setLista((prev) => prev.map((item) => (item.id === atualizado.id ? atualizado : item)));
+        await sincronizarRoteiroSalvo(atualizado);
         void carregarOrcamentos();
         setDocumentosExperienciasAlterados(false);
         setHouveAlteracoes(false);
@@ -1356,6 +1358,7 @@ export default function Roteiros() {
       // Ao criar sem sair, o formulário passa a editar o registro recém-criado.
       if (!sairAposSalvar) {
         setEditando(criado);
+        await sincronizarRoteiroSalvo(criado);
       }
       setDocumentosExperienciasAlterados(false);
       setHouveAlteracoes(false);
@@ -1367,6 +1370,23 @@ export default function Roteiros() {
     } finally {
       setSalvando(false);
     }
+  }
+
+  async function sincronizarRoteiroSalvo(orcamento: Orcamento) {
+    const roteiroAtualizado = prepararRoteiroSemAnexos(
+      sanitizarParaStorage(orcamento) as Orcamento,
+    );
+
+    await salvarRoteiroNoCache(roteiroAtualizado);
+    try {
+      const valor = JSON.stringify(roteiroAtualizado);
+      if (orcamento.numero) localStorage.setItem(`orc_${orcamento.numero}`, valor);
+      if (orcamento.publicToken) localStorage.setItem(`orc_${orcamento.publicToken}`, valor);
+    } catch (error) {
+      console.warn("Não foi possível atualizar o cache local do roteiro.", error);
+    }
+
+    setRoteiroPreviewVersion((version) => version + 1);
   }
 
   async function persistirExclusaoRestaurante(restaurantesAtualizados: any[]) {
@@ -2479,12 +2499,10 @@ Clima:`;
                       {editando ? (
                         <div className="h-[70dvh] w-full sm:h-[600px]">
                           <iframe
+                            key={roteiroPreviewVersion}
                             src={`/financeiro/orcamentos/roteiro/${editando.publicToken || editando.numero}`}
                             className="w-full h-full border-0 rounded-lg"
                             title="Roteiro do Orçamento"
-                            onLoad={() => {
-                              localStorage.setItem(`orc_${editando.numero}`, JSON.stringify(editando));
-                            }}
                           />
                         </div>
                       ) : (
