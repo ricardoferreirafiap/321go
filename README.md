@@ -67,6 +67,14 @@ Configure no ambiente do backend:
 - `WONDERFUL_TIMEOUT_MS_EXPERIENCES`: timeout para chamadas de experiencias.
 - `WONDERFUL_POLL_INTERVAL_MS_VOUCHER`: intervalo de polling para chamadas de voucher/analise de documento.
 - `WONDERFUL_TIMEOUT_MS_VOUCHER`: timeout para chamadas de voucher/analise de documento.
+- `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL`: URL opcional de um webhook exclusivo da Wonderful para análise de arquivos de voucher. Se ausente, a rota `POST /api/ai/wonderful/documentos/analisar` reutiliza `WONDERFUL_WEBHOOK_URL`, mantendo o contexto separado pelo campo `tipoSolicitacao: analise_arquivos_voucher`.
+- `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_SECRET`: opcional; segredo específico desse webhook. Se ausente, usa `WONDERFUL_WEBHOOK_SECRET`.
+
+O webhook usado pela análise de arquivos deve encaminhar `tipoSolicitacao:
+analise_arquivos_voucher`, `formatoResposta: json`, `prompt` e `arquivos` ao agente de
+extração documental, e retornar uma tarefa compatível com a API de polling Wonderful já
+configurada no backend. Configure `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL` para usar um
+webhook separado; se omitida, o webhook geral recebe o identificador de contexto distinto.
 
 Para persistir anexos da seção **Vouchers / Ingressos** das experiências, aplique a migration
 `20261216000000_add_experiencias_documentos` no banco antes de anexar novos arquivos.

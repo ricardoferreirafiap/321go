@@ -19,6 +19,10 @@ export declare class AiService {
         reply: string;
         provider: "wonderful";
     }>;
+    analisarDocumentoVoucher(dto: AiDocumentAnalysisRequestDto): Promise<{
+        reply: string;
+        provider: "wonderful";
+    }>;
     conversarComWonderful(dto: WonderfulConversationRequestDto): Promise<WonderfulConversationResponseDto>;
     private resolveProvider;
     private normalizeMessages;

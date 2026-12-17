@@ -36,6 +36,9 @@ let AiController = class AiController {
     analisarDocumento(dto) {
         return this.aiService.analisarDocumento(dto);
     }
+    analisarDocumentoVoucher(dto) {
+        return this.aiService.analisarDocumentoVoucher(dto);
+    }
     conversarComWonderful(dto) {
         return this.aiService.conversarComWonderful(dto);
     }
@@ -69,6 +72,13 @@ __decorate([
     __metadata("design:paramtypes", [ai_document_analysis_request_dto_1.AiDocumentAnalysisRequestDto]),
     __metadata("design:returntype", void 0)
 ], AiController.prototype, "analisarDocumento", null);
+__decorate([
+    (0, common_1.Post)('wonderful/documentos/analisar'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [ai_document_analysis_request_dto_1.AiDocumentAnalysisRequestDto]),
+    __metadata("design:returntype", void 0)
+], AiController.prototype, "analisarDocumentoVoucher", null);
 __decorate([
     (0, common_1.Post)('wonderful/conversacional'),
     __param(0, (0, common_1.Body)()),

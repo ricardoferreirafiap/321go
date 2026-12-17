@@ -33,9 +33,34 @@ let AiRepository = class AiRepository {
         };
         return this.callWonderfulAgent([{ role: 'user', content: prompt }], source, payload);
     }
-    async callWonderfulAgent(messages, source, payloadOverride) {
-        const webhookUrl = (process.env.WONDERFUL_WEBHOOK_URL || '').trim();
-        const webhookSecret = (process.env.WONDERFUL_WEBHOOK_SECRET || '').trim();
+    async analyzeVoucherDocument(prompt, attachments, source) {
+        const webhookUrl = (process.env.WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL ||
+            process.env.WONDERFUL_WEBHOOK_URL ||
+            '').trim();
+        if (!webhookUrl) {
+            throw new AiRepositoryError('Webhook da Wonderful nao configurado. Defina WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL ou WONDERFUL_WEBHOOK_URL.', 'WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_MISSING', 500);
+        }
+        const documentAnalysisPrompt = [
+            'SOLICITACAO: Analise os arquivos anexados e preencha os campos do voucher de viagem conforme o esquema abaixo.',
+            'Esta tarefa e exclusivamente de leitura e extracao documental. Nao gere roteiro, nao recomende destinos e nao solicite informacoes adicionais.',
+            'Retorne todos os campos solicitados em JSON valido. Para dados ausentes ou ilegiveis, use string vazia; nunca invente nem corrija valores.',
+            '',
+            prompt,
+        ].join('\n');
+        const payload = {
+            tipoSolicitacao: 'analise_arquivos_voucher',
+            formatoResposta: 'json',
+            prompt: documentAnalysisPrompt,
+            arquivos: attachments,
+            source: this.normalizePayloadSource(source),
+        };
+        return this.callWonderfulAgent([{ role: 'user', content: documentAnalysisPrompt }], source, payload, webhookUrl);
+    }
+    async callWonderfulAgent(messages, source, payloadOverride, webhookUrlOverride) {
+        const webhookUrl = (webhookUrlOverride || process.env.WONDERFUL_WEBHOOK_URL || '').trim();
+        const webhookSecret = ((webhookUrlOverride && process.env.WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_SECRET) ||
+            process.env.WONDERFUL_WEBHOOK_SECRET ||
+            '').trim();
         const baseUrl = this.resolveWonderfulBaseUrl(webhookUrl);
         const apiKey = (process.env.WONDERFUL_API_KEY || '').trim();
         const workspaceId = (process.env.WONDERFUL_WORKSPACE_ID || '').trim();

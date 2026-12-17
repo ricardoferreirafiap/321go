@@ -85,6 +85,28 @@ export class AiService {
     }
   }
 
+  async analisarDocumentoVoucher(dto: AiDocumentAnalysisRequestDto) {
+    const prompt = String(dto.prompt || '').trim();
+    if (!prompt) {
+      throw new BadRequestException('O prompt da análise do documento é obrigatório.');
+    }
+
+    if (!dto.arquivos?.length) {
+      throw new BadRequestException('Ao menos um arquivo deve ser anexado para análise.');
+    }
+
+    try {
+      const reply = await this.aiRepository.analyzeVoucherDocument(
+        prompt,
+        dto.arquivos,
+        'ai_analise_voucher_documentos',
+      );
+      return { reply, provider: 'wonderful' as const };
+    } catch (error) {
+      this.rethrowAiError(error, 'Falha ao analisar o voucher com a Wonderful.');
+    }
+  }
+
   async conversarComWonderful(
     dto: WonderfulConversationRequestDto,
   ): Promise<WonderfulConversationResponseDto> {

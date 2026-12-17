@@ -30,6 +30,11 @@ export class AiController {
     return this.aiService.analisarDocumento(dto);
   }
 
+  @Post('wonderful/documentos/analisar')
+  analisarDocumentoVoucher(@Body() dto: AiDocumentAnalysisRequestDto) {
+    return this.aiService.analisarDocumentoVoucher(dto);
+  }
+
   @Post('wonderful/conversacional')
   conversarComWonderful(@Body() dto: WonderfulConversationRequestDto): Promise<WonderfulConversationResponseDto> {
     return this.aiService.conversarComWonderful(dto);

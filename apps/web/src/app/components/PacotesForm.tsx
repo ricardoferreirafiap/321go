@@ -17,7 +17,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "./ui/alert-dialog";
-import { analisarDocumentoIA, enviarMensagemIA } from "../data/aiChatApi";
+import { analisarDocumentoVoucherIA, enviarMensagemIA } from "../data/aiChatApi";
 import { API_CONFIG } from "../data/apiConfig";
 import { buscarFotoDestino } from "../data/placePhotoApi";
 import * as pdfjsLib from "pdfjs-dist/build/pdf.mjs";
@@ -3330,7 +3330,7 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
               tipo: conteudo.match(/^data:([^;,]+)/)?.[1] || doc.tipo,
               conteudo,
             }));
-          const data = await analisarDocumentoIA(prompt, arquivosParaAnalise);
+          const data = await analisarDocumentoVoucherIA(prompt, arquivosParaAnalise);
           const provedorUsado = "Wonderful";
 
           const respostaObjeto = extrairJsonDaRespostaIA(data.reply);

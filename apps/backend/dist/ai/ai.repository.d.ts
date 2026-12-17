@@ -16,6 +16,7 @@ export declare class AiRepositoryError extends Error {
 export declare class AiRepository {
     generateReply(provider: AiProvider, messages: AiMessage[], source?: string): Promise<string>;
     analyzeDocument(prompt: string, attachments: AiDocumentAttachment[], source: string): Promise<string>;
+    analyzeVoucherDocument(prompt: string, attachments: AiDocumentAttachment[], source: string): Promise<string>;
     private callWonderfulAgent;
     private buildWonderfulPayload;
     private isStructuredTravelRequestPrompt;

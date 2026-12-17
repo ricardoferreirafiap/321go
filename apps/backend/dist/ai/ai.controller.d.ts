@@ -20,5 +20,9 @@ export declare class AiController {
         reply: string;
         provider: "wonderful";
     }>;
+    analisarDocumentoVoucher(dto: AiDocumentAnalysisRequestDto): Promise<{
+        reply: string;
+        provider: "wonderful";
+    }>;
     conversarComWonderful(dto: WonderfulConversationRequestDto): Promise<WonderfulConversationResponseDto>;
 }

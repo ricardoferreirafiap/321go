@@ -61,6 +61,8 @@ function mapAiError(code: string, fallback: string): string {
       return "A chave da Wonderful esta ausente no backend. Verifique WONDERFUL_API_KEY.";
     case "WONDERFUL_CONFIG_MISSING":
       return "Configuracao da Wonderful incompleta no backend. Verifique WEBHOOK_URL, WEBHOOK_SECRET, BASE_URL, API_KEY e WORKSPACE_ID.";
+    case "WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_MISSING":
+      return "Webhook para análise de documentos não configurado. Defina WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL ou WONDERFUL_WEBHOOK_URL no backend.";
     case "WONDERFUL_REQUEST_FAILED":
       return sanitizeProviderFallbackMessage(fallback);
     case "WONDERFUL_MISSING_INFORMATION":
@@ -162,6 +164,18 @@ export function analisarDocumentoIA(prompt: string, arquivos: AIFileAttachment[]
   const normalizedPrompt = String(prompt || "").trim();
 
   return request<AIChatResponse>("/ai/documentos/analisar", {
+    method: "POST",
+    body: JSON.stringify({
+      prompt: normalizedPrompt,
+      arquivos,
+    }),
+  });
+}
+
+export function analisarDocumentoVoucherIA(prompt: string, arquivos: AIFileAttachment[]) {
+  const normalizedPrompt = String(prompt || "").trim();
+
+  return request<AIChatResponse>("/ai/wonderful/documentos/analisar", {
     method: "POST",
     body: JSON.stringify({
       prompt: normalizedPrompt,
