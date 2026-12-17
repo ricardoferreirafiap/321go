@@ -110,10 +110,10 @@ export class AiService {
       return { reply, provider: 'wonderful' as const };
     } catch (error) {
       if (error instanceof AiRepositoryError && error.code === 'WONDERFUL_MISSING_INFORMATION') {
+        const detail = error.message.replace(/^A Wonderful solicitou mais informacoes:\s*/i, '').trim();
         throw new BadGatewayException({
-          message:
-            'O agente Wonderful nao reconheceu a solicitacao analise_arquivos_voucher. Publique/ative a variante de analise de arquivos e configure o webhook para rotear esse tipoSolicitacao.',
-          code: 'WONDERFUL_DOCUMENT_ANALYSIS_NOT_ROUTED',
+          message: `A análise documental não foi concluída pela Wonderful${detail ? `: ${detail}` : '.'} Confirme se o webhook encaminha tipoSolicitacao analise_arquivos_voucher.`,
+          code: 'WONDERFUL_DOCUMENT_ANALYSIS_INCOMPLETE',
         });
       }
 

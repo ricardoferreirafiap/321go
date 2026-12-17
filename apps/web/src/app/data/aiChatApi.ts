@@ -63,8 +63,8 @@ function mapAiError(code: string, fallback: string): string {
       return "Configuracao da Wonderful incompleta no backend. Verifique WEBHOOK_URL, WEBHOOK_SECRET, BASE_URL, API_KEY e WORKSPACE_ID.";
     case "WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_MISSING":
       return "Webhook para análise de documentos não configurado. Defina WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL ou WONDERFUL_WEBHOOK_URL no backend.";
-    case "WONDERFUL_DOCUMENT_ANALYSIS_NOT_ROUTED":
-      return "O agente Wonderful ativo não reconheceu a rota analise_arquivos_voucher. Publique/ative essa variante e configure o webhook para encaminhar esse tipoSolicitacao.";
+    case "WONDERFUL_DOCUMENT_ANALYSIS_INCOMPLETE":
+      return sanitizeProviderFallbackMessage(fallback);
     case "WONDERFUL_REQUEST_FAILED":
       return sanitizeProviderFallbackMessage(fallback);
     case "WONDERFUL_MISSING_INFORMATION":

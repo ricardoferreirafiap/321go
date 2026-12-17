@@ -277,6 +277,18 @@ export class AiRepository {
       if (status === 'completed') {
         const summary = taskParsed.json?.data?.task?.resolution_summary;
         const parsedSummary = this.parseWonderfulSummary(summary);
+        if (payload.tipoSolicitacao === 'analise_arquivos_voucher') {
+          console.log('[Wonderful][DocumentAnalysis][TaskResultMetadata]', {
+            httpStatus: taskResponse.status,
+            taskStatus: status,
+            summaryType: Array.isArray(summary) ? 'array' : typeof summary,
+            summaryCharacters: typeof summary === 'string' ? summary.length : undefined,
+            summaryKeys:
+              parsedSummary && typeof parsedSummary === 'object' ? Object.keys(parsedSummary) : [],
+            resolutionStatus: String(parsedSummary?.status || '').toLowerCase() || null,
+            hasMissingInformation: Boolean(parsedSummary?.missing_information),
+          });
+        }
         if (String(parsedSummary?.status || '').toLowerCase() === 'missing_information') {
           const details = this.normalizeMissingInformation(parsedSummary.missing_information);
           throw new AiRepositoryError(
