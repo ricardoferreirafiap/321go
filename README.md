@@ -70,13 +70,13 @@ Configure no ambiente do backend:
 - `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL`: URL opcional de um webhook exclusivo da Wonderful para análise de arquivos de voucher. Se ausente, a rota `POST /api/ai/wonderful/documentos/analisar` reutiliza `WONDERFUL_WEBHOOK_URL`, mantendo o contexto separado pelo campo `tipoSolicitacao: analise_arquivos_voucher`.
 - `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_SECRET`: opcional; segredo específico desse webhook. Se ausente, usa `WONDERFUL_WEBHOOK_SECRET`.
 
-O webhook usado pela análise de arquivos deve encaminhar `tipoSolicitacao:
-analise_arquivos_voucher`, `formatoResposta: json`, `prompt` e `arquivos` ao agente de
-extração documental, e retornar uma tarefa compatível com a API de polling Wonderful já
-configurada no backend. Configure `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL` para usar um
-webhook separado; se omitida, o webhook geral recebe o identificador de contexto distinto.
-Publique/ative a variante do agente que reconhece `analise_arquivos_voucher` antes de testar
-essa análise em produção.
+O webhook usado pela análise de arquivos recebe um JSON com `tipoSolicitacao:
+analise_arquivos_voucher`, `prompt` e `arquivos` no primeiro nível, sem envelope adicional.
+Cada item de `arquivos` contém `nome`, `tipo` e `conteudo` como Data URL. O webhook deve
+retornar uma tarefa compatível com a API de polling Wonderful já configurada no backend;
+quando concluída, `resolution_summary` deve conter somente o objeto JSON solicitado no prompt.
+Configure `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL` apenas se a análise usar um webhook
+separado; caso contrário, a rota reutiliza `WONDERFUL_WEBHOOK_URL`.
 
 O backend aceita corpos JSON de até 80 MB para acomodar até três anexos documentais. O limite
 de requisição do proxy ou da plataforma que recebe chamadas do frontend também deve permitir

@@ -104,10 +104,8 @@ export class AiRepository {
 
     const payload = {
       tipoSolicitacao: 'analise_arquivos_voucher',
-      formatoResposta: 'json',
       prompt: documentAnalysisPrompt,
       arquivos: attachments,
-      source: this.normalizePayloadSource(source),
     };
 
     return this.callWonderfulAgent(
