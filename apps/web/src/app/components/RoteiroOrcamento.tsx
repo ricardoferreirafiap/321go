@@ -109,8 +109,8 @@ function InstagramIcon({ className = "" }: { className?: string }) {
 
 function TituloSecao({ titulo, Icone = RoteiroReferenceIcon }: { titulo: string; Icone?: ({ className }: { className?: string }) => JSX.Element }) {
   return (
-    <h2 className="flex items-center gap-2 text-base font-semibold text-white sm:text-lg">
-      <Icone className="h-7 w-7" />
+    <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-white sm:text-lg">
+      <Icone className="h-6 w-6 shrink-0 sm:h-7 sm:w-7" />
       {titulo}
     </h2>
   );
@@ -1198,7 +1198,7 @@ function Countdown({ targetDate, checkoutDate }: { targetDate: string; checkoutD
     return (
       <div className="py-2 text-center">
         <p className="text-sm font-semibold text-white/90">
-          Viagem realizada em {checkinFormatado}
+          Viagem em {checkinFormatado}
           {checkoutFormatado ? ` até ${checkoutFormatado}` : ''}
         </p>
       </div>
@@ -1749,27 +1749,27 @@ export default function RoteiroOrcamento() {
   };
 
   return (
-    <div className="px-4 py-6 sm:px-6 sm:py-8 max-w-4xl mx-auto min-h-screen bg-[#f0f0f0]" style={{ fontFamily: "Montserrat, sans-serif" }}>
-      <div className="flex items-start justify-between mb-8">
+    <div className="mx-auto min-h-screen w-full max-w-4xl overflow-x-hidden bg-[#f0f0f0] px-3 py-4 sm:px-6 sm:py-8" style={{ fontFamily: "Montserrat, sans-serif" }}>
+      <div className="mb-6 flex items-start justify-between sm:mb-8">
         <div className="text-center flex-1 group">
-          <div className="flex items-center justify-center gap-3">
-            <div className="flex h-11 w-11 sm:h-14 sm:w-14 items-center justify-center rounded-full" style={{ backgroundColor: COR_PRINCIPAL, boxShadow: "0 4px 16px rgba(10,5,52,.25)" }}>
-              <RoteiroReferenceIcon className="h-6 w-6 sm:h-7 sm:w-7 text-white" />
+          <div className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
+            <div className="flex h-10 w-10 shrink-0 sm:h-14 sm:w-14 items-center justify-center rounded-full" style={{ backgroundColor: COR_PRINCIPAL, boxShadow: "0 4px 16px rgba(10,5,52,.25)" }}>
+              <RoteiroReferenceIcon className="h-5 w-5 sm:h-7 sm:w-7 text-white" />
             </div>
             <h1
-              className="text-2xl sm:text-4xl font-semibold tracking-tight"
+              className="text-xl sm:text-4xl font-semibold tracking-tight leading-tight"
               style={{ color: COR_PRINCIPAL }}
             >
               Roteiro da Sua Viagem
             </h1>
           </div>
           <p
-            className="text-lg sm:text-xl mt-2 font-medium"
+            className="text-base sm:text-xl mt-2 font-medium [overflow-wrap:anywhere]"
             style={{ color: COR_DESTAQUE }}
           >
             {possuiPlanejamentoBase ? `Para ${destinoPrincipal}` : "Ainda não tem voo definido."}
           </p>
-          <p className="mt-1 text-sm sm:text-base text-gray-500">
+          <p className="mt-1 text-xs sm:text-base text-gray-500 [overflow-wrap:anywhere]">
             Check-in: {formatarDataCurta(dataCheckinPrincipal)} | Check-out: {formatarDataCurta(dataCheckoutPrincipal)}
           </p>
         </div>
@@ -1811,7 +1811,7 @@ export default function RoteiroOrcamento() {
         <>
       {itensRoteiro.length > 0 && (
         <nav aria-label="Itens do roteiro" className="mb-6 print:hidden">
-          <div className="flex flex-wrap items-start justify-center gap-4 px-1 pt-2 pb-3">
+          <div className="-mx-3 flex items-start gap-2 overflow-x-auto px-3 pt-2 pb-3 sm:mx-0 sm:flex-wrap sm:justify-center sm:gap-4 sm:px-1" style={{ scrollbarWidth: "thin" }}>
             {itensRoteiro.map(({ id, titulo, icone: Icone, classe }) => (
               <Button
                 key={id}
@@ -1819,13 +1819,13 @@ export default function RoteiroOrcamento() {
                 onClick={() => navegarParaItem(id)}
                 title={titulo}
                 aria-label={`Ir para ${titulo}`}
-                className={`group relative h-auto w-20 shrink-0 border-0 bg-transparent p-0 shadow-none transition-all hover:-translate-y-0.5 ${itemAtivo === id ? "ring-0" : ""}`}
+                className={`group relative h-auto w-16 shrink-0 border-0 bg-transparent p-0 shadow-none transition-all hover:-translate-y-0.5 sm:w-20 ${itemAtivo === id ? "ring-0" : ""}`}
               >
                 <span className="mx-auto flex w-full flex-col items-center gap-2">
-                  <span className={`flex h-[66px] w-[66px] items-center justify-center rounded-full shadow-sm transition-all ${classe} ${itemAtivo === id ? "ring-2 ring-offset-2 ring-[#e07b20]" : ""}`}>
-                    <Icone className="h-9 w-9" />
+                  <span className={`flex h-[58px] w-[58px] items-center justify-center rounded-full shadow-sm transition-all sm:h-[66px] sm:w-[66px] ${classe} ${itemAtivo === id ? "ring-2 ring-offset-2 ring-[#e07b20]" : ""}`}>
+                    <Icone className="h-7 w-7 sm:h-9 sm:w-9" />
                   </span>
-                  <span className="block text-center text-xs font-semibold text-[#0a0534]">{titulo}</span>
+                  <span className="block min-h-8 text-center text-[11px] leading-4 font-semibold text-[#0a0534] sm:text-xs">{titulo}</span>
                 </span>
               </Button>
             ))}
@@ -1982,7 +1982,7 @@ export default function RoteiroOrcamento() {
                         <div key={colunaIndex} className="flex min-w-0 flex-col gap-4">
                           {coluna.map(({ titulo, valor, anexos, links = [] }) => (
                             <div key={titulo} className="min-w-0">
-                              <div className="flex min-w-0 items-start gap-2 text-sm leading-5">
+                              <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1 text-sm leading-5 [overflow-wrap:anywhere]">
                                 <span className="shrink-0 font-semibold text-[#ff8b1f]">{titulo}:</span>
                                 {valor && (
                                   <span className="min-w-0 whitespace-pre-wrap break-words text-white/85">{valor}</span>
@@ -3158,9 +3158,9 @@ export default function RoteiroOrcamento() {
         </Card>
       )}
 
-      <div className="flex gap-2 print:hidden">
-        <Button onClick={() => window.print()} className="flex-1">Imprimir</Button>
-        <Button onClick={handleShareWhatsApp} className="flex-1 bg-green-600 hover:bg-green-700">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 print:hidden">
+        <Button onClick={() => window.print()} className="w-full">Imprimir</Button>
+        <Button onClick={handleShareWhatsApp} className="w-full bg-green-600 hover:bg-green-700">
           <Share2 className="w-4 h-4 mr-2" /> WhatsApp
         </Button>
       </div>
