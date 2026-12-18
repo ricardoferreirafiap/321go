@@ -102,7 +102,7 @@ export class AiRepository {
       prompt,
     ].join('\n');
 
-    const payload = {
+    const documentPayload = {
       tipoSolicitacao: 'analise_arquivos_voucher',
       prompt: documentAnalysisPrompt,
       arquivos: attachments,
@@ -111,7 +111,7 @@ export class AiRepository {
     return this.callWonderfulAgent(
       [{ role: 'user', content: documentAnalysisPrompt }],
       source,
-      payload,
+      { payload: documentPayload },
       webhookUrl,
     );
   }
@@ -141,17 +141,22 @@ export class AiRepository {
     }
 
     const payload = payloadOverride || this.buildWonderfulPayload(messages, source);
+    const requestPayload =
+      payload.payload && typeof payload.payload === 'object' && !Array.isArray(payload.payload)
+        ? (payload.payload as Record<string, unknown>)
+        : payload;
     const timingProfile = this.resolveWonderfulTimingProfile(source, payload);
     const shouldLogWebhookDebug = String(process.env.WONDERFUL_DEBUG_PAYLOAD || '').trim() === '1';
     const serializedPayload = JSON.stringify(payload);
 
-    if (payload.tipoSolicitacao === 'analise_arquivos_voucher') {
-      const attachments = Array.isArray(payload.arquivos) ? payload.arquivos : [];
+    if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher') {
+      const attachments = Array.isArray(requestPayload.arquivos) ? requestPayload.arquivos : [];
       console.log('[Wonderful][DocumentAnalysis][RequestMetadata]', {
         contentType: 'application/json',
         payloadBytes: Buffer.byteLength(serializedPayload),
-        payloadKeys: Object.keys(payload),
-        tipoSolicitacao: payload.tipoSolicitacao,
+        envelopeKeys: Object.keys(payload),
+        payloadKeys: Object.keys(requestPayload),
+        tipoSolicitacao: requestPayload.tipoSolicitacao,
         attachmentCount: attachments.length,
         attachmentCharacters: attachments.map((attachment) => {
           if (!attachment || typeof attachment !== 'object') {
@@ -199,7 +204,7 @@ export class AiRepository {
     }
 
     const createParsed = await this.readPayload<WonderfulWebhookCreateResponse>(createResponse);
-    if (payload.tipoSolicitacao === 'analise_arquivos_voucher') {
+    if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher') {
       console.log('[Wonderful][DocumentAnalysis][CreateTaskMetadata]', {
         status: createResponse.status,
         ok: createResponse.ok,
@@ -275,7 +280,7 @@ export class AiRepository {
       if (status === 'completed') {
         const summary = taskParsed.json?.data?.task?.resolution_summary;
         const parsedSummary = this.parseWonderfulSummary(summary);
-        if (payload.tipoSolicitacao === 'analise_arquivos_voucher') {
+        if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher') {
           console.log('[Wonderful][DocumentAnalysis][TaskResultMetadata]', {
             httpStatus: taskResponse.status,
             taskStatus: status,
@@ -300,7 +305,7 @@ export class AiRepository {
         if (!content) {
           throw new AiRepositoryError('Tarefa concluida sem resolution_summary.', 'WONDERFUL_INVALID_RESPONSE', 502);
         }
-        if (payload.tipoSolicitacao === 'analise_arquivos_voucher' && !this.isJsonObject(content)) {
+        if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher' && !this.isJsonObject(content)) {
           throw new AiRepositoryError(
             'A Wonderful concluiu a tarefa, mas retornou texto em vez do objeto JSON do voucher.',
             'WONDERFUL_DOCUMENT_ANALYSIS_NOT_JSON',
@@ -1001,7 +1006,11 @@ export class AiRepository {
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase();
 
-    const requestType = String(payload?.tipoSolicitacao || '').toLowerCase();
+    const requestPayload =
+      payload.payload && typeof payload.payload === 'object' && !Array.isArray(payload.payload)
+        ? (payload.payload as Record<string, unknown>)
+        : payload;
+    const requestType = String(requestPayload.tipoSolicitacao || '').toLowerCase();
 
     if (
       requestType === 'analise_voucher' ||

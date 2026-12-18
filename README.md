@@ -70,8 +70,8 @@ Configure no ambiente do backend:
 - `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL`: URL opcional de um webhook exclusivo da Wonderful para análise de arquivos de voucher. Se ausente, a rota `POST /api/ai/wonderful/documentos/analisar` reutiliza `WONDERFUL_WEBHOOK_URL`, mantendo o contexto separado pelo campo `tipoSolicitacao: analise_arquivos_voucher`.
 - `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_SECRET`: opcional; segredo específico desse webhook. Se ausente, usa `WONDERFUL_WEBHOOK_SECRET`.
 
-O webhook usado pela análise de arquivos recebe um JSON com `tipoSolicitacao:
-analise_arquivos_voucher`, `prompt` e `arquivos` no primeiro nível, sem envelope adicional.
+O webhook usado pela análise de arquivos espera os campos dentro do objeto `payload`:
+`{"payload":{"tipoSolicitacao":"analise_arquivos_voucher","prompt":"...","arquivos":[]}}`.
 Cada item de `arquivos` contém `nome`, `tipo` e `conteudo` como Data URL. O webhook deve
 retornar uma tarefa compatível com a API de polling Wonderful já configurada no backend;
 quando concluída, `resolution_summary` deve conter somente o objeto JSON solicitado no prompt.
