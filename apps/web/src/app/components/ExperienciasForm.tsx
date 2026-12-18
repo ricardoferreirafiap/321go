@@ -40,7 +40,7 @@ interface Experiencia {
   data: string;
   horario: string;
   duracao: string;
-  qtdPessoas: number;
+  qtdPessoas: number | "";
   preco: number;
   descricao: string;
   inclui: string;
@@ -158,6 +158,21 @@ function extrairPreco(texto: string): number {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+async function abrirVoucherPdf(documento: string) {
+  try {
+    const documentoNormalizado = documento.startsWith("data:")
+      ? documento
+      : `data:application/pdf;base64,${documento}`;
+    const response = await fetch(documentoNormalizado);
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+    window.open(blobUrl, "_blank", "noopener,noreferrer");
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  } catch {
+    window.open(documento, "_blank", "noopener,noreferrer");
+  }
+}
+
 function mapearRelatorioParaForm(relatorio: string) {
   const nome    = extrairCampo(relatorio,
     "Nome da Experiência", "Nome da Atração", "Nome do Passeio", "Atração", "Experiência", "Nome");
@@ -192,7 +207,7 @@ function mapearRelatorioParaForm(relatorio: string) {
     data: dataBrParaIso(dataBr),
     horario: normalizarHorario(horario),
     duracao: dur,
-    qtdPessoas: parseInt(qtd) || 1,
+    qtdPessoas: parseInt(qtd) || "",
     preco: extrairPreco(relatorio),
     inclui: incl,
     descricao: desc,
@@ -216,7 +231,7 @@ const formManualVazio = {
 };
 
 const formDetalhesVazio = {
-  data: "", horario: "", duracao: "", qtdPessoas: 1,
+  data: "", horario: "", duracao: "", qtdPessoas: "",
   preco: 0, tipo: "", inclui: "",
 };
 
@@ -633,7 +648,7 @@ ${!temConteudo ? "- O conteúdo do arquivo não pôde ser lido; baseie a anális
       data:       m.data,
       horario:    m.horario,
       duracao:    m.duracao,
-      qtdPessoas: m.qtdPessoas || 1,
+      qtdPessoas: m.qtdPessoas,
       preco:      m.preco,
       tipo:       m.tipo,
       inclui:     m.inclui,
@@ -980,8 +995,8 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
 
   // ─── adicionar manual ────────────────────────────────────────────────────
   const adicionarExperienciaManual = () => {
-    if (!formManual.nome.trim() || !formManual.local.trim()) {
-      setErro("Preencha os campos obrigatórios: Nome e Local."); return;
+    if (!formManual.nome.trim()) {
+      setErro("Preencha o campo obrigatório: Nome."); return;
     }
 
     if (editandoId !== null) {
@@ -1495,7 +1510,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
             <div>
               <Label className="text-xs">Nº de Pessoas</Label>
               <Input type="number" min="1" value={formDetalhes.qtdPessoas}
-                onChange={(e) => setFormDetalhes({ ...formDetalhes, qtdPessoas: parseInt(e.target.value) || 1 })} className="mt-1" />
+                onChange={(e) => setFormDetalhes({ ...formDetalhes, qtdPessoas: parseInt(e.target.value) || "" })} className="mt-1" />
             </div>
             <div>
               <Label className="text-xs">Preço (R$)</Label>
@@ -1582,7 +1597,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                 {campoTexto("Nome da Experiência", "Ex: Tour pelo Louvre",
                   formManual.nome, (v) => setFormManual({ ...formManual, nome: v }), false, true)}
                 {campoTexto("Local / Cidade", "Ex: Paris, França",
-                  formManual.local, (v) => setFormManual({ ...formManual, local: v }), false, true)}
+                  formManual.local, (v) => setFormManual({ ...formManual, local: v }), false)}
                 {campoTexto("Endereço / Ponto de Encontro", "Ex: Museu do Louvre, Paris",
                   formManual.endereco, (v) => setFormManual({ ...formManual, endereco: v }), true)}
                 {campoTexto("Ponto de Encontro (detalhe)", "Ex: Entrada principal, portão A",
@@ -1619,7 +1634,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                 <div>
                   <Label className="text-xs">Nº de Pessoas</Label>
                   <Input type="number" min="1" value={formDetalhes.qtdPessoas}
-                    onChange={(e) => setFormDetalhes({ ...formDetalhes, qtdPessoas: parseInt(e.target.value) || 1 })} className={`mt-1 ${!formDetalhes.qtdPessoas ? 'bg-yellow-50' : 'bg-white'}`} />
+                    onChange={(e) => setFormDetalhes({ ...formDetalhes, qtdPessoas: parseInt(e.target.value) || "" })} className={`mt-1 ${!formDetalhes.qtdPessoas ? 'bg-yellow-50' : 'bg-white'}`} />
                 </div>
                 <div>
                   <Label className="text-xs">Preço (R$)</Label>
@@ -1757,7 +1772,7 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                     <Calendar className="w-3 h-3 inline-block mr-0.5" />
                     {exp.data}{exp.horario && <> às {exp.horario}</>}
                     {exp.duracao && <> • {exp.duracao}</>}
-                    {" • "}{exp.qtdPessoas} pessoa{exp.qtdPessoas !== 1 ? "s" : ""}
+                    {exp.qtdPessoas > 0 && <>{" • "}{exp.qtdPessoas} pessoa{exp.qtdPessoas !== 1 ? "s" : ""}</>}
                   </p>
 
                   {exp.pontoEncontro && (
@@ -1813,14 +1828,15 @@ Observação: ${focoCompras ? "o foco desta consulta é COMPRAS." : "mantenha fo
                       <FileText className="w-3.5 h-3.5 text-red-500" />
                       <span className="text-xs text-gray-500 truncate max-w-[200px]">{exp.voucherNome}</span>
                       <button onClick={() => {
-                        if (exp.voucher) {
-                          const win = window.open("");
-                          win?.document.write(
-                            exp.voucherTipo === "pdf"
-                              ? `<iframe src="${exp.voucher}" style="width:100%;height:100%;border:none;"></iframe>`
-                              : `<img src="${exp.voucher}" alt="Voucher anexado" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
-                          );
+                        if (!exp.voucher) return;
+                        if (exp.voucherTipo === "pdf") {
+                          void abrirVoucherPdf(exp.voucher);
+                          return;
                         }
+                        const win = window.open("");
+                        win?.document.write(
+                          `<img src="${exp.voucher}" alt="Voucher anexado" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`
+                        );
                       }} className="text-xs text-indigo-600 hover:text-indigo-800 underline">
                         Visualizar
                       </button>

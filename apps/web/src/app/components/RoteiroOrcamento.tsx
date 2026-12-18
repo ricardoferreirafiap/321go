@@ -2582,12 +2582,14 @@ export default function RoteiroOrcamento() {
                   {e.voucher && (
                     <button
                       onClick={() => {
+                        if (e.voucherTipo === "pdf") {
+                          void abrirVoucherPdf(e.voucher);
+                          return;
+                        }
+
                         const win = window.open("");
                         if (win && e.voucher) {
-                          win.document.body.innerHTML =
-                            e.voucherTipo === "pdf"
-                              ? `<iframe src="${e.voucher}" style="width:100%;height:100%;border:none;"></iframe>`
-                              : `<img src="${e.voucher}" alt="Voucher" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`;
+                          win.document.body.innerHTML = `<img src="${e.voucher}" alt="Voucher" style="max-width:100%;max-height:100vh;display:block;margin:auto;" />`;
                         }
                       }}
                       className="text-indigo-600 hover:text-indigo-800 underline"
