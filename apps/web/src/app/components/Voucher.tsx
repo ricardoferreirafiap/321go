@@ -43,6 +43,10 @@ import { criarEvento } from "../data/eventosApi";
 import { prepararRoteiroSemAnexos, salvarRoteiroNoCache } from "../data/roteiroCache";
 import { formatarRespostaRoteiroParaCampo } from "../data/roteiroFormatter";
 
+function valoresIguais(a: unknown, b: unknown) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 // ─── Utilitários de comissão (espelhados de Financeiro.tsx) ─────────────────
 
 function parseNumeroInput(valor: string) {
@@ -1333,7 +1337,19 @@ export default function Roteiros() {
 
     try {
       if (editando) {
-        const atualizado = await atualizarOrcamento(editando.id, orcComSecoes);
+        const referencia = {
+          ...editando,
+          pacotes: (editando.pacotes || []).map((pacote: any) => ({
+            ...pacote,
+            documentos: pacote.documentos || [],
+          })),
+        };
+        const payloadAtualizacao = Object.fromEntries(
+          Object.entries(orcComSecoes).filter(([campo, valor]) =>
+            !valoresIguais(valor, referencia[campo as keyof typeof referencia]),
+          ),
+        ) as Partial<OrcamentoPayload>;
+        const atualizado = await atualizarOrcamento(editando.id, payloadAtualizacao);
         setEditando(atualizado);
         setLista((prev) => prev.map((item) => (item.id === atualizado.id ? atualizado : item)));
         await sincronizarRoteiroSalvo(atualizado);
