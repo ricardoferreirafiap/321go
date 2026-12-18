@@ -65,6 +65,8 @@ function mapAiError(code: string, fallback: string): string {
       return "Webhook para análise de documentos não configurado. Defina WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL ou WONDERFUL_WEBHOOK_URL no backend.";
     case "WONDERFUL_DOCUMENT_ANALYSIS_INCOMPLETE":
       return sanitizeProviderFallbackMessage(fallback);
+    case "WONDERFUL_DOCUMENT_ANALYSIS_NOT_JSON":
+      return "A Wonderful concluiu a tarefa, mas não retornou o JSON do voucher. Verifique se o webhook encaminha tipoSolicitacao, prompt e arquivos para a variante analise-arquivos-voucher e se ela retorna somente o objeto JSON.";
     case "WONDERFUL_REQUEST_FAILED":
       return sanitizeProviderFallbackMessage(fallback);
     case "WONDERFUL_MISSING_INFORMATION":

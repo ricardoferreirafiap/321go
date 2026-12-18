@@ -302,6 +302,13 @@ export class AiRepository {
         if (!content) {
           throw new AiRepositoryError('Tarefa concluida sem resolution_summary.', 'WONDERFUL_INVALID_RESPONSE', 502);
         }
+        if (payload.tipoSolicitacao === 'analise_arquivos_voucher' && !this.isJsonObject(content)) {
+          throw new AiRepositoryError(
+            'A Wonderful concluiu a tarefa, mas retornou texto em vez do objeto JSON do voucher.',
+            'WONDERFUL_DOCUMENT_ANALYSIS_NOT_JSON',
+            502,
+          );
+        }
         return content;
       }
 
@@ -903,6 +910,15 @@ export class AiRepository {
       return parsed && typeof parsed === 'object' ? parsed : null;
     } catch {
       return null;
+    }
+  }
+
+  private isJsonObject(value: string): boolean {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed));
+    } catch {
+      return false;
     }
   }
 
