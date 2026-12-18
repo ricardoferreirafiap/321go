@@ -1874,6 +1874,8 @@ function obterDadosIADocumento(doc: Documento) {
 // Garante que campos preenchidos em qualquer documento sejam aproveitados.
 function obterDadosMescladosDeTodos(documentos: Documento[]): DadosIAExtraidos {
   const fontes = documentos
+    .slice()
+    .reverse()
     .filter((doc) => doc.dadosIA || doc.analise)
     .map((doc) => obterDadosIADocumento(doc))
     .filter((d): d is DadosIAExtraidos => d !== null);
@@ -1918,40 +1920,40 @@ function mapearDetalhesVoo<T extends Pick<
     | "foto"
     | "valor"
 >>(formAtual: T, dadosIAVoo: NonNullable<Documento["dadosIA"]>): T {
-  const origemIda = formAtual.origemIda || formAtual.origem || dadosIAVoo.origemIda || "";
-  const destinoIda = formAtual.destinoIda || formAtual.destino || dadosIAVoo.destinoIda || dadosIAVoo.destino || "";
+  const origemIda = dadosIAVoo.origemIda || formAtual.origemIda || formAtual.origem || "";
+  const destinoIda = dadosIAVoo.destinoIda || dadosIAVoo.destino || formAtual.destinoIda || formAtual.destino || "";
 
   return {
     ...formAtual,
-    operador: formAtual.operador || dadosIAVoo.operador || "",
-    ciaAerea: formAtual.ciaAerea || dadosIAVoo.ciaAerea || "",
-    ciaAereaVolta: formAtual.ciaAereaVolta || dadosIAVoo.ciaAereaVolta || "",
-    numeroVooIda: formAtual.numeroVooIda || dadosIAVoo.numeroVooIda || "",
-    numeroVooVolta: formAtual.numeroVooVolta || dadosIAVoo.numeroVooVolta || "",
-    bagagemIda: formAtual.bagagemIda || dadosIAVoo.bagagemIda || "",
-    bagagemVolta: formAtual.bagagemVolta || dadosIAVoo.bagagemVolta || "",
-    reserva: formAtual.reserva || dadosIAVoo.reserva || "",
-    reservaVolta: formAtual.reservaVolta || dadosIAVoo.reservaVolta || "",
+    operador: dadosIAVoo.operador || formAtual.operador || "",
+    ciaAerea: dadosIAVoo.ciaAerea || formAtual.ciaAerea || "",
+    ciaAereaVolta: dadosIAVoo.ciaAereaVolta || formAtual.ciaAereaVolta || "",
+    numeroVooIda: dadosIAVoo.numeroVooIda || formAtual.numeroVooIda || "",
+    numeroVooVolta: dadosIAVoo.numeroVooVolta || formAtual.numeroVooVolta || "",
+    bagagemIda: dadosIAVoo.bagagemIda || formAtual.bagagemIda || "",
+    bagagemVolta: dadosIAVoo.bagagemVolta || formAtual.bagagemVolta || "",
+    reserva: dadosIAVoo.reserva || formAtual.reserva || "",
+    reservaVolta: dadosIAVoo.reservaVolta || formAtual.reservaVolta || "",
     destino: destinoIda,
     origem: origemIda,
-    dataIda: formAtual.dataIda || dadosIAVoo.dataIda || "",
-    dataVolta: formAtual.dataVolta || dadosIAVoo.dataVolta || "",
-    passageiros: formAtual.passageiros || dadosIAVoo.passageiros || "",
+    dataIda: dadosIAVoo.dataIda || formAtual.dataIda || "",
+    dataVolta: dadosIAVoo.dataVolta || formAtual.dataVolta || "",
+    passageiros: dadosIAVoo.passageiros || formAtual.passageiros || "",
     origemIda,
     destinoIda,
-    duracaoIda: formAtual.duracaoIda || dadosIAVoo.duracaoIda || "",
-    origemVolta: formAtual.origemVolta || dadosIAVoo.origemVolta || "",
-    destinoVolta: formAtual.destinoVolta || dadosIAVoo.destinoVolta || "",
-    duracaoVolta: formAtual.duracaoVolta || dadosIAVoo.duracaoVolta || "",
-    horaSaidaIda: formAtual.horaSaidaIda || dadosIAVoo.horaSaidaIda || "",
-    horaChegadaIda: formAtual.horaChegadaIda || dadosIAVoo.horaChegadaIda || "",
-    horaSaidaVolta: formAtual.horaSaidaVolta || dadosIAVoo.horaSaidaVolta || "",
-    horaChegadaVolta: formAtual.horaChegadaVolta || dadosIAVoo.horaChegadaVolta || "",
+    duracaoIda: dadosIAVoo.duracaoIda || formAtual.duracaoIda || "",
+    origemVolta: dadosIAVoo.origemVolta || formAtual.origemVolta || "",
+    destinoVolta: dadosIAVoo.destinoVolta || formAtual.destinoVolta || "",
+    duracaoVolta: dadosIAVoo.duracaoVolta || formAtual.duracaoVolta || "",
+    horaSaidaIda: dadosIAVoo.horaSaidaIda || formAtual.horaSaidaIda || "",
+    horaChegadaIda: dadosIAVoo.horaChegadaIda || formAtual.horaChegadaIda || "",
+    horaSaidaVolta: dadosIAVoo.horaSaidaVolta || formAtual.horaSaidaVolta || "",
+    horaChegadaVolta: dadosIAVoo.horaChegadaVolta || formAtual.horaChegadaVolta || "",
     politicaAlteracoesCancelamentos: textoMaisCompleto(formAtual.politicaAlteracoesCancelamentos, dadosIAVoo.politicaAlteracoesCancelamentos),
-    link: formAtual.link || dadosIAVoo.link || "",
-    linkVolta: formAtual.linkVolta || dadosIAVoo.linkVolta || "",
-    foto: formAtual.foto || dadosIAVoo.foto || null,
-    valor: formAtual.valor || (dadosIAVoo.valor ? parseMoeda(dadosIAVoo.valor) : 0),
+    link: dadosIAVoo.link || formAtual.link || "",
+    linkVolta: dadosIAVoo.linkVolta || formAtual.linkVolta || "",
+    foto: dadosIAVoo.foto || formAtual.foto || null,
+    valor: dadosIAVoo.valor ? parseMoeda(dadosIAVoo.valor) : formAtual.valor,
   };
 }
 
