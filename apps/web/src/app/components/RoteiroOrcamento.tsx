@@ -147,6 +147,7 @@ interface DocumentoPacote {
   tipo: string;
   arquivo: string;
   exibirNoRoteiro?: boolean;
+  categoriaAnexo?: "outros" | "voo" | "hospedagem" | "traslado" | "ingresso" | "seguro";
   dadosIA?: Record<string, unknown>;
 }
 
@@ -1687,12 +1688,33 @@ export default function RoteiroOrcamento() {
                 seguro: ["seguroAssistencia", "seguroSeguradora", "seguroPlano", "seguroNumeroReserva", "seguroApoliceCertificado"],
                 ingresso: ["ingressoNomeAtracao", "ingressos"],
               };
+              const categoriaInferida = (doc: DocumentoPacote): string => {
+                const nome = doc.nome?.toLowerCase() || "";
+                const categoriasPorNome: Record<string, string[]> = {
+                  voo: ["voo", "flight", "passagem", "bilhete", "airline", "aereo"],
+                  hospedagem: ["hotel", "hospedagem", "resort", "pousada"],
+                  traslado: ["traslado", "transfer", "transporte"],
+                  ingresso: ["ingresso", "ticket", "atracao", "atração"],
+                  seguro: ["seguro", "assistencia", "assistência", "apolice", "apólice"],
+                };
+                for (const [categoria, termos] of Object.entries(categoriasPorNome)) {
+                  if (termos.some((termo) => nome.includes(termo))) return categoria;
+                }
+
+                const pontuacoes = Object.entries(chavesAnexoPorItem).map(([categoria, chaves]) => ({
+                  categoria,
+                  pontos: chaves.filter((chave) => {
+                    const valor = doc.dadosIA?.[chave];
+                    if (Array.isArray(valor)) return valor.length > 0;
+                    return valor != null && String(valor).trim().length > 0;
+                  }).length,
+                }));
+                pontuacoes.sort((a, b) => b.pontos - a.pontos);
+                if (pontuacoes[0].pontos === 0 || pontuacoes[0].pontos === pontuacoes[1].pontos) return "outros";
+                return pontuacoes[0].categoria;
+              };
               const documentosPorItem = (item: string) => documentosVisiveis.filter((doc: DocumentoPacote) =>
-                chavesAnexoPorItem[item].some((chave) => {
-                  const valor = doc.dadosIA?.[chave];
-                  if (Array.isArray(valor)) return valor.length > 0;
-                  return valor != null && String(valor).trim().length > 0;
-                }),
+                (doc.categoriaAnexo || categoriaInferida(doc)) === item
               );
               const documentosAssociados = new Set<number>();
               const companhiaIda = textoPublico(pacote.ciaAerea);
@@ -1830,7 +1852,7 @@ export default function RoteiroOrcamento() {
                         <div key={colunaIndex} className="flex min-w-0 flex-col gap-4">
                           {coluna.map(({ titulo, valor, anexos }) => (
                             <div key={titulo} className="min-w-0">
-                              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ff8b1f]">{titulo}</p>
+                              <p className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ff8b1f]">{titulo}</p>
                               {valor && (
                                 <p className="whitespace-pre-wrap break-words text-xs leading-4 text-white/85">
                                   {valor}

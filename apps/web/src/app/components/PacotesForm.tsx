@@ -35,6 +35,7 @@ interface Documento {
   tipo: string;
   arquivo: string;
   exibirNoRoteiro?: boolean;
+  categoriaAnexo?: "outros" | "voo" | "hospedagem" | "traslado" | "ingresso" | "seguro";
   analise?: string;
   dadosIA?: DadosIAExtraidos;
 }
@@ -2800,6 +2801,21 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
     persistirEdicaoSilenciosa(propagarAoPai(proximoForm));
   }
 
+  function atualizarCategoriaDocumento(
+    idDocumento: number,
+    categoriaAnexo: Documento["categoriaAnexo"],
+  ) {
+    const documentosAtualizados = (form.documentos || []).map((doc) =>
+      doc.id === idDocumento ? { ...doc, categoriaAnexo } : doc
+    );
+    const proximoForm = {
+      ...form,
+      documentos: documentosAtualizados,
+    };
+    setForm(proximoForm);
+    persistirEdicaoSilenciosa(propagarAoPai(proximoForm));
+  }
+
   // Função auxiliar interna: mescla todos os documentos e retorna dados unificados
   function obterDadosUnificados(): DadosIAExtraidos | null {
     const documentos = form.documentos || [];
@@ -3613,6 +3629,22 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
                                 <span className="truncate">{doc.nome}</span>
                               </a>
                               <div className="flex shrink-0 items-center gap-2">
+                                <select
+                                  aria-label={`Categoria do anexo ${doc.nome}`}
+                                  value={doc.categoriaAnexo || "outros"}
+                                  onChange={(event) => atualizarCategoriaDocumento(
+                                    doc.id,
+                                    event.target.value as Documento["categoriaAnexo"],
+                                  )}
+                                  className="h-8 max-w-32 rounded-md border border-gray-300 bg-white px-2 text-xs text-gray-700"
+                                >
+                                  <option value="outros">Outros anexos</option>
+                                  <option value="voo">Voo</option>
+                                  <option value="hospedagem">Hospedagem</option>
+                                  <option value="traslado">Traslado</option>
+                                  <option value="ingresso">Ingresso</option>
+                                  <option value="seguro">Seguro</option>
+                                </select>
                                 <div className="flex items-center gap-1.5 whitespace-nowrap">
                                   <Checkbox
                                       id={`exibir-no-roteiro-${doc.id}`}
