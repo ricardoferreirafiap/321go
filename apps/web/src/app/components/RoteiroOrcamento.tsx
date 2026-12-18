@@ -2483,7 +2483,7 @@ export default function RoteiroOrcamento() {
                                     {atividade.hora}
                                   </span>
                                 )}
-                                {atividade.tipo && (
+                                {atividade.tipo && !/^sugest[aã]o\s+ia$/i.test(String(atividade.tipo)) && (
                                   <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
                                     {atividade.tipo}
                                   </span>

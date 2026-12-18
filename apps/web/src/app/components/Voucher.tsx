@@ -1982,7 +1982,7 @@ Clima:`;
             .map((atividade, sugestaoIndex) => ({
               ...atividade,
               id: Date.now() + index * 1000 + atividadesExistentes.length + sugestaoIndex,
-              tipo: atividade.tipo || "Sugestão IA",
+              tipo: atividade.tipo || "",
             }));
 
           return {

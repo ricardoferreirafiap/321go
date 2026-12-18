@@ -35,7 +35,6 @@ const tiposAtividade = [
   "Evento",
   "Deslocamento",
   "Outro",
-  "Sugestão IA",
 ];
 
 const iconeTipo = (tipo: string) => {
@@ -247,7 +246,7 @@ export default function DayByDayForm({
                           Atividade {idx + 1}
                         </span>
                         <select
-                          value={atv.tipo}
+                          value={/^sugest[aã]o\s+ia$/i.test(atv.tipo) ? "" : atv.tipo}
                           onChange={(e) =>
                             atualizarAtividade(atv.id, "tipo", e.target.value)
                           }
@@ -343,7 +342,7 @@ export default function DayByDayForm({
                             {iconeTipo(atv.tipo)}
                             {atv.hora || "--:--"}
                           </span>
-                          {atv.tipo && (
+                          {atv.tipo && !/^sugest[aã]o\s+ia$/i.test(atv.tipo) && (
                             <span className="bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded text-[10px] whitespace-nowrap">
                               {atv.tipo}
                             </span>
