@@ -6,5 +6,6 @@ export declare class RequestLoggingMiddleware implements NestMiddleware {
     private buildRequestIdSuffix;
     private buildSourceSuffix;
     private isAiChatRoute;
+    private buildDocumentAnalysisSuffix;
     private extractSource;
 }

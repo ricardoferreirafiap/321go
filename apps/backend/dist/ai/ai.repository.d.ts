@@ -40,6 +40,7 @@ export declare class AiRepository {
     private extractRestaurantReference;
     private normalizeWonderfulSummary;
     private parseWonderfulSummary;
+    private isJsonObject;
     private normalizeMissingInformation;
     private extractWonderfulFailureReason;
     private sleep;

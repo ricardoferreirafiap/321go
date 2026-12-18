@@ -51,14 +51,12 @@ let AiRepository = class AiRepository {
             '',
             prompt,
         ].join('\n');
-        const payload = {
+        const documentPayload = {
             tipoSolicitacao: 'analise_arquivos_voucher',
-            formatoResposta: 'json',
             prompt: documentAnalysisPrompt,
             arquivos: attachments,
-            source: this.normalizePayloadSource(source),
         };
-        return this.callWonderfulAgent([{ role: 'user', content: documentAnalysisPrompt }], source, payload, webhookUrl);
+        return this.callWonderfulAgent([{ role: 'user', content: documentAnalysisPrompt }], source, { payload: documentPayload }, webhookUrl);
     }
     async callWonderfulAgent(messages, source, payloadOverride, webhookUrlOverride) {
         const webhookUrl = (webhookUrlOverride || process.env.WONDERFUL_WEBHOOK_URL || '').trim();
@@ -72,8 +70,30 @@ let AiRepository = class AiRepository {
             throw new AiRepositoryError('Configuracao da Wonderful incompleta. Verifique WONDERFUL_WEBHOOK_URL, WONDERFUL_BASE_URL (ou URL valida no webhook), WONDERFUL_API_KEY e WONDERFUL_WORKSPACE_ID.', 'WONDERFUL_CONFIG_MISSING', 500);
         }
         const payload = payloadOverride || this.buildWonderfulPayload(messages, source);
+        const requestPayload = payload.payload && typeof payload.payload === 'object' && !Array.isArray(payload.payload)
+            ? payload.payload
+            : payload;
         const timingProfile = this.resolveWonderfulTimingProfile(source, payload);
         const shouldLogWebhookDebug = String(process.env.WONDERFUL_DEBUG_PAYLOAD || '').trim() === '1';
+        const serializedPayload = JSON.stringify(payload);
+        if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher') {
+            const attachments = Array.isArray(requestPayload.arquivos) ? requestPayload.arquivos : [];
+            console.log('[Wonderful][DocumentAnalysis][RequestMetadata]', {
+                contentType: 'application/json',
+                payloadBytes: Buffer.byteLength(serializedPayload),
+                envelopeKeys: Object.keys(payload),
+                payloadKeys: Object.keys(requestPayload),
+                tipoSolicitacao: requestPayload.tipoSolicitacao,
+                attachmentCount: attachments.length,
+                attachmentCharacters: attachments.map((attachment) => {
+                    if (!attachment || typeof attachment !== 'object') {
+                        return 0;
+                    }
+                    const content = attachment.conteudo;
+                    return typeof content === 'string' ? content.length : 0;
+                }),
+            });
+        }
         if (shouldLogWebhookDebug) {
             console.log('[Wonderful][Webhook][Request]', {
                 webhookUrl,
@@ -89,7 +109,7 @@ let AiRepository = class AiRepository {
                     'Content-Type': 'application/json',
                     ...(webhookSecret ? { 'X-Webhook-Secret': webhookSecret } : {}),
                 },
-                body: JSON.stringify(payload),
+                body: serializedPayload,
             });
         }
         catch (error) {
@@ -108,6 +128,13 @@ let AiRepository = class AiRepository {
             throw new AiRepositoryError('Falha ao conectar ao webhook da Wonderful.', 'AI_PROVIDER_UNAVAILABLE', 502);
         }
         const createParsed = await this.readPayload(createResponse);
+        if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher') {
+            console.log('[Wonderful][DocumentAnalysis][CreateTaskMetadata]', {
+                status: createResponse.status,
+                ok: createResponse.ok,
+                responseBytes: Buffer.byteLength(createParsed.text),
+            });
+        }
         if (shouldLogWebhookDebug) {
             console.log('[Wonderful][Webhook][CreateTask]', {
                 status: createResponse.status,
@@ -161,6 +188,17 @@ let AiRepository = class AiRepository {
             if (status === 'completed') {
                 const summary = taskParsed.json?.data?.task?.resolution_summary;
                 const parsedSummary = this.parseWonderfulSummary(summary);
+                if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher') {
+                    console.log('[Wonderful][DocumentAnalysis][TaskResultMetadata]', {
+                        httpStatus: taskResponse.status,
+                        taskStatus: status,
+                        summaryType: Array.isArray(summary) ? 'array' : typeof summary,
+                        summaryCharacters: typeof summary === 'string' ? summary.length : undefined,
+                        summaryKeys: parsedSummary && typeof parsedSummary === 'object' ? Object.keys(parsedSummary) : [],
+                        resolutionStatus: String(parsedSummary?.status || '').toLowerCase() || null,
+                        hasMissingInformation: Boolean(parsedSummary?.missing_information),
+                    });
+                }
                 if (String(parsedSummary?.status || '').toLowerCase() === 'missing_information') {
                     const details = this.normalizeMissingInformation(parsedSummary.missing_information);
                     throw new AiRepositoryError(`A Wonderful solicitou mais informacoes: ${details || 'dados obrigatorios ausentes.'}`, 'WONDERFUL_MISSING_INFORMATION', 400);
@@ -168,6 +206,9 @@ let AiRepository = class AiRepository {
                 const content = this.normalizeWonderfulSummary(summary);
                 if (!content) {
                     throw new AiRepositoryError('Tarefa concluida sem resolution_summary.', 'WONDERFUL_INVALID_RESPONSE', 502);
+                }
+                if (requestPayload.tipoSolicitacao === 'analise_arquivos_voucher' && !this.isJsonObject(content)) {
+                    throw new AiRepositoryError('A Wonderful concluiu a tarefa, mas retornou texto em vez do objeto JSON do voucher.', 'WONDERFUL_DOCUMENT_ANALYSIS_NOT_JSON', 502);
                 }
                 return content;
             }
@@ -660,6 +701,15 @@ let AiRepository = class AiRepository {
             return null;
         }
     }
+    isJsonObject(value) {
+        try {
+            const parsed = JSON.parse(value);
+            return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed));
+        }
+        catch {
+            return false;
+        }
+    }
     normalizeMissingInformation(missing) {
         if (!missing)
             return '';
@@ -732,7 +782,10 @@ let AiRepository = class AiRepository {
             .normalize('NFD')
             .replace(/[\u0300-\u036f]/g, '')
             .toLowerCase();
-        const requestType = String(payload?.tipoSolicitacao || '').toLowerCase();
+        const requestPayload = payload.payload && typeof payload.payload === 'object' && !Array.isArray(payload.payload)
+            ? payload.payload
+            : payload;
+        const requestType = String(requestPayload.tipoSolicitacao || '').toLowerCase();
         if (requestType === 'analise_voucher' ||
             requestType === 'analise_arquivos_voucher' ||
             normalizedSource.includes('voucher') ||
