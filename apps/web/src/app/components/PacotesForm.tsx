@@ -3910,6 +3910,44 @@ export default function PacotesForm({ pacotes, onPacotesChange, onSalvarPacotes 
                           </select>
                         </div>
 
+                        <div>
+                          <Label htmlFor="pacote-origem-principal" className="text-xs">Origem</Label>
+                          <select
+                            id="pacote-origem-principal"
+                            className={`mt-1 flex h-9 w-full rounded-md border border-input px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 ${!form.origem ? 'bg-yellow-50' : 'bg-white'}`}
+                            value={form.origem || ""}
+                            onChange={(e) => setForm((prev) => ({
+                              ...prev,
+                              origem: e.target.value,
+                              origemIda: prev.origemIda || e.target.value,
+                            }))}
+                          >
+                          <option value="">Selecione o aeroporto de origem</option>
+                          {obterOpcoesAeroporto(form.origem).map((aeroporto) => (
+                            <option key={aeroporto.value} value={aeroporto.value}>{aeroporto.label}</option>
+                          ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <Label htmlFor="pacote-destino-principal" className="text-xs">Destino</Label>
+                          <select
+                            id="pacote-destino-principal"
+                            className={`mt-1 flex h-9 w-full rounded-md border border-input px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 ${!form.destino ? 'bg-yellow-50' : 'bg-white'}`}
+                            value={form.destino || ""}
+                            onChange={(e) => setForm((prev) => ({
+                              ...prev,
+                              destino: e.target.value,
+                              destinoIda: prev.destinoIda || e.target.value,
+                            }))}
+                          >
+                          <option value="">Selecione o aeroporto de destino</option>
+                          {obterOpcoesAeroporto(form.destino).map((aeroporto) => (
+                            <option key={aeroporto.value} value={aeroporto.value}>{aeroporto.label}</option>
+                          ))}
+                          </select>
+                        </div>
+
                         <section className="sm:col-span-2 rounded-xl border border-blue-100 bg-blue-50/60 p-4">
                           <div className={`flex cursor-pointer select-none items-center justify-between ${trechoIdaMinimizado ? "" : "mb-4"}`} onClick={() => setTrechoIdaMinimizado((prev) => !prev)}>
                             <h5 className="font-semibold text-blue-800">Trecho de Ida</h5>
