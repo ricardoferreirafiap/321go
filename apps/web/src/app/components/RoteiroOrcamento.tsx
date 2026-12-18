@@ -147,6 +147,7 @@ interface DocumentoPacote {
   tipo: string;
   arquivo: string;
   exibirNoRoteiro?: boolean;
+  dadosIA?: Record<string, unknown>;
 }
 
 interface Pacote {
@@ -224,6 +225,13 @@ interface Pacote {
   ingressoHorario?: string;
   ingressoQuantidade?: string;
   ingressoObservacoes?: string;
+  ingressos?: Array<{
+    nomeAtracao?: string;
+    data?: string;
+    horario?: string;
+    quantidade?: string;
+    observacoes?: string;
+  }>;
   urlOperador?: string[];
   documentos?: DocumentoPacote[];
 }
@@ -1670,13 +1678,142 @@ export default function RoteiroOrcamento() {
               const urlsOperadorSeguras = (pacote.urlOperador || [])
                 .map((url: string) => obterLinkExternoSeguro(url))
                 .filter(Boolean);
+              const textoPublico = (valor?: string | number | null) =>
+                sanitizarTextoPublico(valor == null ? "" : String(valor));
+              const chavesAnexoPorItem: Record<string, string[]> = {
+                voo: ["ciaAerea", "ciaAereaVolta", "numeroVooIda", "numeroVooVolta", "origemIda", "destinoIda", "dataIda", "reserva"],
+                hospedagem: ["nomeHotel", "enderecoHotel", "checkinHotel", "checkoutHotel", "quarto"],
+                traslado: ["trasladoTipo", "trasladoData", "trasladoLocalPartida", "trasladoLocalChegada", "trasladoVeiculoEmpresa"],
+                seguro: ["seguroAssistencia", "seguroSeguradora", "seguroPlano", "seguroNumeroReserva", "seguroApoliceCertificado"],
+                ingresso: ["ingressoNomeAtracao", "ingressos"],
+              };
+              const documentosPorItem = (item: string) => documentosVisiveis.filter((doc: DocumentoPacote) =>
+                chavesAnexoPorItem[item].some((chave) => {
+                  const valor = doc.dadosIA?.[chave];
+                  if (Array.isArray(valor)) return valor.length > 0;
+                  return valor != null && String(valor).trim().length > 0;
+                }),
+              );
+              const documentosAssociados = new Set<number>();
+              const companhiaIda = textoPublico(pacote.ciaAerea);
+              const companhiaVolta = textoPublico(pacote.ciaAereaVolta || pacote.ciaAerea);
+              const origemIda = textoPublico(pacote.origemIda || pacote.origem);
+              const destinoIda = textoPublico(pacote.destinoIda || pacote.destino);
+              const origemVolta = textoPublico(pacote.origemVolta);
+              const destinoVolta = textoPublico(pacote.destinoVolta);
+              const vooIda = [
+                companhiaIda,
+                origemIda || destinoIda ? [origemIda, destinoIda].filter(Boolean).join(" → ") : "",
+                pacote.dataIda ? formatarDataCurta(pacote.dataIda) : "",
+                textoPublico(pacote.numeroVooIda),
+                textoPublico(pacote.bagagemIda),
+              ].filter(Boolean).join(" · ");
+              const vooVolta = [
+                companhiaVolta !== companhiaIda ? companhiaVolta : "",
+                origemVolta || destinoVolta ? [origemVolta, destinoVolta].filter(Boolean).join(" → ") : "",
+                pacote.dataVolta ? formatarDataCurta(pacote.dataVolta) : "",
+                textoPublico(pacote.numeroVooVolta),
+                textoPublico(pacote.bagagemVolta),
+              ].filter(Boolean).join(" · ");
+              const hospedagemDetalhes = [
+                textoPublico(pacote.hospedagemNome),
+                pacote.hospedagemCheckin || pacote.hospedagemCheckout
+                  ? `${pacote.hospedagemCheckin ? formatarDataCurta(pacote.hospedagemCheckin) : "?"} → ${pacote.hospedagemCheckout ? formatarDataCurta(pacote.hospedagemCheckout) : "?"}`
+                  : "",
+                textoPublico(pacote.hospedagemTipoQuarto),
+              ].filter(Boolean).join(" · ");
+              const trasladoDetalhes = [
+                textoPublico(pacote.trasladoTipo),
+                pacote.trasladoLocalPartida || pacote.trasladoLocalChegada
+                  ? [textoPublico(pacote.trasladoLocalPartida), textoPublico(pacote.trasladoLocalChegada)].filter(Boolean).join(" → ")
+                  : "",
+                [pacote.trasladoData ? formatarDataCurta(pacote.trasladoData) : "", textoPublico(pacote.trasladoHorario)].filter(Boolean).join(" "),
+                textoPublico(pacote.trasladoVeiculoEmpresa),
+              ].filter(Boolean).join(" · ");
+              const seguroDetalhes = [
+                textoPublico(pacote.seguroPlano || pacote.seguroAssistencia),
+                textoPublico(pacote.seguroSeguradora),
+                textoPublico(pacote.seguroNumeroReserva || pacote.seguroNumeroConfirmacao || pacote.seguroApoliceCertificado),
+                pacote.seguroDestino ? `Destino: ${textoPublico(pacote.seguroDestino)}` : "",
+                pacote.seguroVigenciaInicio || pacote.seguroVigenciaFim
+                  ? [
+                    pacote.seguroVigenciaInicio ? formatarDataCurta(pacote.seguroVigenciaInicio) : "",
+                    pacote.seguroVigenciaFim ? formatarDataCurta(pacote.seguroVigenciaFim) : "",
+                  ].filter(Boolean).join(" → ")
+                  : "",
+              ].filter(Boolean).join(" · ");
+              const ingressosPacote = pacote.ingressos?.length
+                ? pacote.ingressos
+                : pacote.ingressoNomeAtracao
+                  ? [{
+                    nomeAtracao: pacote.ingressoNomeAtracao,
+                    data: pacote.ingressoData,
+                    horario: pacote.ingressoHorario,
+                    quantidade: pacote.ingressoQuantidade,
+                    observacoes: pacote.ingressoObservacoes,
+                  }]
+                  : [];
+              const ingressosDetalhes = ingressosPacote
+                .map((ingresso) => [
+                  textoPublico(ingresso.nomeAtracao),
+                  ingresso.quantidade ? `${textoPublico(ingresso.quantidade)}x` : "",
+                  ingresso.data ? formatarDataCurta(ingresso.data) : "",
+                  textoPublico(ingresso.horario),
+                ].filter(Boolean).join(" · "))
+                .filter(Boolean)
+                .join(" | ");
+              const detalhesPacote = [
+                { titulo: "Hospedagem", valor: hospedagemDetalhes, anexos: documentosPorItem("hospedagem") },
+                { titulo: "Traslado", valor: trasladoDetalhes, anexos: documentosPorItem("traslado") },
+                {
+                  titulo: "Voo",
+                  valor: [vooIda, vooVolta ? `Volta: ${vooVolta}` : ""].filter(Boolean).join(" · "),
+                  anexos: documentosPorItem("voo"),
+                },
+                { titulo: "Ingresso", valor: ingressosDetalhes, anexos: documentosPorItem("ingresso") },
+                { titulo: "Seguro", valor: seguroDetalhes, anexos: documentosPorItem("seguro") },
+              ].filter((detalhe) => detalhe.valor || detalhe.anexos.length);
+              const detalheHospedagem = detalhesPacote.find((item) => item.titulo === "Hospedagem");
+              const detalheTraslado = detalhesPacote.find((item) => item.titulo === "Traslado");
+              const detalheVoo = detalhesPacote.find((item) => item.titulo === "Voo");
+              const detalheIngresso = detalhesPacote.find((item) => item.titulo === "Ingresso");
+              const detalheSeguro = detalhesPacote.find((item) => item.titulo === "Seguro");
+              const itensExibicaoPacote = [
+                {
+                  titulo: "Destino",
+                  valor: pacote.origem || pacote.destino
+                    ? [textoPublico(pacote.origem), textoPublico(pacote.destino)].filter(Boolean).join(" → ")
+                    : "",
+                  anexos: [],
+                },
+                detalheHospedagem,
+                detalheTraslado,
+                {
+                  titulo: "Nº Reserva",
+                  valor: textoPublico(pacote.reserva),
+                  anexos: [],
+                },
+                detalheVoo,
+                detalheIngresso,
+                detalheSeguro,
+              ].filter((item) => item && (item.valor || item.anexos.length));
+              const colunasItensPacote = [
+                ["Destino", "Hospedagem", "Traslado"],
+                ["Nº Reserva", "Voo", "Ingresso", "Seguro"],
+              ].map((titulos) =>
+                titulos
+                  .map((titulo) => itensExibicaoPacote.find((item) => item.titulo === titulo))
+                  .filter((item) => item != null),
+              );
+              detalhesPacote.forEach((detalhe) => detalhe.anexos.forEach((doc) => documentosAssociados.add(doc.id)));
+              const outrosDocumentos = documentosVisiveis.filter((doc: DocumentoPacote) => !documentosAssociados.has(doc.id));
 
               // Verifica se há campos estruturados preenchidos
               const temEstrutura = pacote.operador || pacote.destino || pacote.origem ||
                 pacote.reserva || informacoesAdicionaisPublicas ||
                 politicaCancelamentoPublica || dadosClientePublicos ||
                 pacote.seguroAssistencia || pacote.seguroSeguradora || pacote.seguroPlano ||
-                urlsOperadorSeguras.length > 0 || documentosVisiveis.length > 0;
+                detalhesPacote.length > 0 || urlsOperadorSeguras.length > 0 || documentosVisiveis.length > 0;
 
               // Descrição livre usada apenas quando não há campos estruturados
               // OU quando contém texto além do gerado automaticamente pelo gerarResumoPacote
@@ -1687,23 +1824,32 @@ export default function RoteiroOrcamento() {
               return (
                 <div key={pacote.id || idx} className="rounded-[22px] bg-[#1c1848] px-4 py-4 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:px-5 sm:py-5 space-y-3">
 
-                  {/* Destino / Reserva */}
-                  {(pacote.destino || pacote.origem || pacote.reserva) && (
-                    <div className="flex flex-wrap gap-x-6 gap-y-2">
-                      {(pacote.origem || pacote.destino) && (
-                        <div>
-                          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">Destino</p>
-                          <p className="mt-0.5 text-sm font-bold text-white">
-                            {pacote.origem && pacote.destino ? `${pacote.origem} → ${pacote.destino}` : pacote.destino || pacote.origem}
-                          </p>
+                  {itensExibicaoPacote.length > 0 && (
+                    <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-3 text-left sm:grid-cols-2">
+                      {colunasItensPacote.map((coluna, colunaIndex) => (
+                        <div key={colunaIndex} className="flex min-w-0 flex-col gap-4">
+                          {coluna.map(({ titulo, valor, anexos }) => (
+                            <div key={titulo} className="min-w-0">
+                              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#ff8b1f]">{titulo}</p>
+                              {valor && (
+                                <p className="whitespace-pre-wrap break-words text-xs leading-4 text-white/85">
+                                  {valor}
+                                </p>
+                              )}
+                              {anexos.map((doc) => (
+                                <button
+                                  key={doc.id}
+                                  type="button"
+                                  onClick={() => abrirVoucherPdf(doc.arquivo)}
+                                  className="block max-w-full truncate text-left text-xs text-indigo-300 underline hover:text-indigo-100"
+                                >
+                                  📎 {doc.nome || "Abrir arquivo"}
+                                </button>
+                              ))}
+                            </div>
+                          ))}
                         </div>
-                      )}
-                      {pacote.reserva && (
-                        <div>
-                          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40">Nº Reserva</p>
-                          <p className="mt-0.5 text-sm font-mono font-bold text-white">{pacote.reserva}</p>
-                        </div>
-                      )}
+                      ))}
                     </div>
                   )}
 
@@ -1747,16 +1893,18 @@ export default function RoteiroOrcamento() {
                   )}
 
                   {/* Links e documentos */}
-                  {(urlsOperadorSeguras.length > 0 || documentosVisiveis.length > 0) && (
+                  {(urlsOperadorSeguras.length > 0 || outrosDocumentos.length > 0) && (
                     <div className="pt-2 border-t border-white/10 flex flex-col gap-1">
-                      <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40 mb-1">Arquivos Anexados</p>
+                      <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/40 mb-1">
+                        {outrosDocumentos.length > 0 ? "Outros anexos" : "Links"}
+                      </p>
                       {urlsOperadorSeguras.map((url: string, uIdx: number) => (
                         <a key={uIdx} href={url} target="_blank" rel="noopener noreferrer"
                           className="text-xs text-indigo-300 hover:text-indigo-100 underline break-all">
                           🔗 Abrir link da operadora
                         </a>
                       ))}
-                      {documentosVisiveis.map((doc: DocumentoPacote, dIdx: number) => (
+                      {outrosDocumentos.map((doc: DocumentoPacote, dIdx: number) => (
                         <button key={dIdx} onClick={() => abrirVoucherPdf(doc.arquivo)}
                           className="text-xs text-indigo-300 hover:text-indigo-100 underline text-left">
                           📎 {doc.nome || `Documento ${dIdx + 1}`}
