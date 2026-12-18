@@ -42,6 +42,14 @@ let PlacePhotosRepository = PlacePhotosRepository_1 = class PlacePhotosRepositor
                             return relatedPhotos.find((photo) => photo !== excludedPhoto) || null;
                         }
                     }
+                    const commonsPhotos = await this.searchCommonsImages(candidate);
+                    if (commonsPhotos.length > 0) {
+                        this.photoCache.set(cacheKey, {
+                            expiresAt: Date.now() + this.photoCacheTtlMs,
+                            photos: commonsPhotos,
+                        });
+                        return commonsPhotos.find((photo) => photo !== excludedPhoto) || null;
+                    }
                 }
                 catch (error) {
                     if (error instanceof common_1.HttpException && error.getStatus() === 429) {
@@ -166,6 +174,28 @@ let PlacePhotosRepository = PlacePhotosRepository_1 = class PlacePhotosRepositor
             .toLocaleLowerCase()
             .replace(/[^\p{L}\p{N}]+/gu, ' ')
             .trim();
+    }
+    async searchCommonsImages(place) {
+        const searchUrl = new URL('https://commons.wikimedia.org/w/api.php');
+        searchUrl.search = new URLSearchParams({
+            action: 'query',
+            format: 'json',
+            generator: 'search',
+            gsrsearch: `"${place}" filetype:bitmap`,
+            gsrnamespace: '6',
+            gsrlimit: '20',
+            prop: 'imageinfo',
+            iiprop: 'url|size',
+            iiurlwidth: '1600',
+        }).toString();
+        const response = await this.request(searchUrl);
+        const candidates = Object.values(response.query?.pages || {}).flatMap((page) => (page.imageinfo || []).map((image) => ({
+            title: page.title || '',
+            url: image.thumburl || image.url || '',
+            width: image.width || 0,
+            height: image.height || 0,
+        })));
+        return this.rankDestinationImages(candidates);
     }
     rankDestinationImages(candidates) {
         return candidates

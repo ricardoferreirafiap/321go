@@ -45,6 +45,20 @@ type WikipediaSearchResponse = {
   };
 };
 
+type WikimediaCommonsSearchResponse = {
+  query?: {
+    pages?: Record<string, {
+      title?: string;
+      imageinfo?: Array<{
+        thumburl?: string;
+        url?: string;
+        width?: number;
+        height?: number;
+      }>;
+    }>;
+  };
+};
+
 @Injectable()
 export class PlacePhotosRepository {
   private readonly logger = new Logger(PlacePhotosRepository.name);
@@ -81,6 +95,15 @@ export class PlacePhotosRepository {
               });
               return relatedPhotos.find((photo) => photo !== excludedPhoto) || null;
             }
+          }
+
+          const commonsPhotos = await this.searchCommonsImages(candidate);
+          if (commonsPhotos.length > 0) {
+            this.photoCache.set(cacheKey, {
+              expiresAt: Date.now() + this.photoCacheTtlMs,
+              photos: commonsPhotos,
+            });
+            return commonsPhotos.find((photo) => photo !== excludedPhoto) || null;
           }
         } catch (error) {
           if (error instanceof HttpException && error.getStatus() === 429) {
@@ -229,6 +252,33 @@ export class PlacePhotosRepository {
       .toLocaleLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
+  }
+
+  private async searchCommonsImages(place: string): Promise<string[]> {
+    const searchUrl = new URL('https://commons.wikimedia.org/w/api.php');
+    searchUrl.search = new URLSearchParams({
+      action: 'query',
+      format: 'json',
+      generator: 'search',
+      gsrsearch: `"${place}" filetype:bitmap`,
+      gsrnamespace: '6',
+      gsrlimit: '20',
+      prop: 'imageinfo',
+      iiprop: 'url|size',
+      iiurlwidth: '1600',
+    }).toString();
+
+    const response = await this.request<WikimediaCommonsSearchResponse>(searchUrl);
+    const candidates = Object.values(response.query?.pages || {}).flatMap((page) =>
+      (page.imageinfo || []).map((image) => ({
+        title: page.title || '',
+        url: image.thumburl || image.url || '',
+        width: image.width || 0,
+        height: image.height || 0,
+      })),
+    );
+
+    return this.rankDestinationImages(candidates);
   }
 
   private rankDestinationImages(

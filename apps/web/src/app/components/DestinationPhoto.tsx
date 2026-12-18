@@ -21,6 +21,7 @@ function normalizeDestination(destination: string) {
 
 async function getDestinationPhoto(destination: string, forceRefresh = false, excludedPhoto?: string | null) {
   const cacheKey = normalizeDestination(destination);
+  const requestKey = `${cacheKey}|${excludedPhoto || ""}`;
 
   if (!cacheKey) {
     return null;
@@ -30,11 +31,11 @@ async function getDestinationPhoto(destination: string, forceRefresh = false, ex
     photoCache.delete(cacheKey);
   }
 
-  if (photoCache.has(cacheKey)) {
+  if (!excludedPhoto && photoCache.has(cacheKey)) {
     return photoCache.get(cacheKey) ?? null;
   }
 
-  const currentRequest = inFlightCache.get(cacheKey);
+  const currentRequest = inFlightCache.get(requestKey);
   if (currentRequest) {
     return currentRequest;
   }
@@ -44,15 +45,15 @@ async function getDestinationPhoto(destination: string, forceRefresh = false, ex
       if (photoUrl) {
         photoCache.set(cacheKey, photoUrl);
       }
-      inFlightCache.delete(cacheKey);
+      inFlightCache.delete(requestKey);
       return photoUrl;
     })
     .catch((error) => {
-      inFlightCache.delete(cacheKey);
+      inFlightCache.delete(requestKey);
       throw error;
     });
 
-  inFlightCache.set(cacheKey, request);
+  inFlightCache.set(requestKey, request);
   return request;
 }
 
@@ -189,7 +190,6 @@ export default function DestinationPhoto({
         currentPhoto?.startsWith("https://") ? currentPhoto : undefined,
       );
       if (!photo) {
-        setPhotoError("Não foi encontrada outra imagem do destino na Wikipedia.");
         return;
       }
 

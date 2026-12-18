@@ -6,6 +6,10 @@ export interface PlacePhotoResult {
   options: string[];
 }
 
+type PlacePhotoApiResponse = PlacePhotoResult & {
+  error?: string;
+};
+
 const API_BASE_URL = API_CONFIG.apiBase;
 
 async function requestPlacePhoto(destination: string, exclude?: string): Promise<PlacePhotoResult> {
@@ -36,18 +40,22 @@ async function requestPlacePhoto(destination: string, exclude?: string): Promise
   }
 
   const text = await response.text();
-  let body: PlacePhotoResult = { photo: null, totalPlaces: 0, options: [] };
+  let body: PlacePhotoApiResponse = { photo: null, totalPlaces: 0, options: [] };
 
   if (text) {
     try {
-      body = JSON.parse(text) as PlacePhotoResult;
+      body = JSON.parse(text) as PlacePhotoApiResponse;
     } catch {
       body = { photo: null, totalPlaces: 0, options: [] };
     }
   }
 
   if (!response.ok) {
-    throw new Error(body?.error || "Erro ao buscar foto do destino.");
+    if (body.error) {
+      throw new Error(body.error);
+    }
+
+    return { photo: null, totalPlaces: 0, options: [] };
   }
 
   return body;

@@ -8,6 +8,7 @@ export declare class PlacePhotosRepository {
     private searchWikipediaImageInfo;
     private searchRelatedWikipediaArticles;
     private normalizeSearchText;
+    private searchCommonsImages;
     private rankDestinationImages;
     private scoreDestinationImage;
     private request;
