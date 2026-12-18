@@ -302,7 +302,7 @@ function ehInicioDeSecaoOcultaDayByDay(linha: string): boolean {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
 
-  return /^(destaques imperdiveis|dicas praticas)(?:\s*:|$)/.test(texto);
+  return /^(destaques imperdiveis|dicas praticas|principais atracoes|apresentacoes e espetaculos|sugestoes(?: para alimentacao)?|informacoes importantes|observacoes|atencao)(?:\s*:|$)/.test(texto);
 }
 
 function filtrarAtividadesDayByDay(atividades: any[]): any[] {
@@ -486,6 +486,15 @@ function normalizarDataRoteiro(data?: string): string {
   return `${ano}-${brasileira[2].padStart(2, "0")}-${brasileira[1].padStart(2, "0")}`;
 }
 
+function removerDataTituloDia(titulo: string): string {
+  return titulo
+    .replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})\b/g, "")
+    .replace(/\s*[-–—:]\s*[-–—:]\s*/g, " - ")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s*[-–—:]\s*$/, "")
+    .trim();
+}
+
 function normalizarAtividadeRoteiro(descricao: string): string {
   return descricao
     .replace(/^sugest[aã]o\s+ia\s*:\s*/i, "")
@@ -494,6 +503,60 @@ function normalizarAtividadeRoteiro(descricao: string): string {
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+}
+
+function atividadesRoteiroDuplicadas(a: string, b: string): boolean {
+  const chaveA = normalizarAtividadeRoteiro(a);
+  const chaveB = normalizarAtividadeRoteiro(b);
+  if (!chaveA || !chaveB) return false;
+  if (chaveA === chaveB) return true;
+  if (chaveA.includes(chaveB) || chaveB.includes(chaveA)) return true;
+
+  const palavrasIgnoradas = new Set([
+    "aproveitar", "como", "com", "da", "de", "dia", "do", "dos", "e",
+    "em", "famlia", "familia", "fazer", "mais", "para", "por", "que",
+    "seguir", "um", "uma", "vale", "no", "na", "nos", "nas", "ao",
+  ]);
+  const palavrasA = new Set(chaveA.split(" ").filter((palavra) => palavra.length > 2 && !palavrasIgnoradas.has(palavra)));
+  const palavrasB = new Set(chaveB.split(" ").filter((palavra) => palavra.length > 2 && !palavrasIgnoradas.has(palavra)));
+  if (palavrasA.size === 0 || palavrasB.size === 0) return false;
+
+  let intersecao = 0;
+  palavrasA.forEach((palavra) => {
+    if (palavrasB.has(palavra)) intersecao += 1;
+  });
+
+  const uniao = new Set([...palavrasA, ...palavrasB]).size;
+  const coberturaMenor = intersecao / Math.min(palavrasA.size, palavrasB.size);
+  return coberturaMenor >= 0.70 || intersecao / uniao >= 0.55;
+}
+
+function deduplicarAtividadesRoteiro(atividades: DiaRoteiroExibicao["atividades"]): DiaRoteiroExibicao["atividades"] {
+  return atividades.filter((atividade, index) => {
+    const descricao = String(atividade.descricao || "").trim();
+    if (!descricao) return false;
+
+    return !atividades.slice(0, index).some((anterior) =>
+      atividadesRoteiroDuplicadas(anterior.descricao || "", descricao),
+    );
+  });
+}
+
+function mesclarAtividadesEmUmItem(
+  atividades: DiaRoteiroExibicao["atividades"],
+): DiaRoteiroExibicao["atividades"] {
+  const atividadesUnicas = deduplicarAtividadesRoteiro(atividades);
+  if (atividadesUnicas.length === 0) return [];
+
+  const primeira = atividadesUnicas[0];
+  const descricoes = atividadesUnicas
+    .map((atividade) => String(atividade.descricao || "").trim())
+    .filter(Boolean);
+
+  return [{
+    ...primeira,
+    descricao: descricoes.join(" "),
+  }];
 }
 
 function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string): DiaRoteiroExibicao[] {
@@ -537,23 +600,17 @@ function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string)
     const diaSalvo = indiceSalvo >= 0 ? diasSalvos[indiceSalvo] : undefined;
     if (indiceSalvo >= 0) indicesSalvosUsados.add(indiceSalvo);
 
-    const atividadesRoteiro = diaRoteiro.atividades || [];
-    const atividadesSalvas = diaSalvo?.atividades || [];
-    const atividades = atividadesRoteiro.map((atividadeRoteiro) => {
-      const chaveRoteiro = normalizarAtividadeRoteiro(atividadeRoteiro.descricao);
-      const atividadeSalva = atividadesSalvas.find(
-        (atividade) => normalizarAtividadeRoteiro(atividade.descricao) === chaveRoteiro,
-      );
-      return atividadeSalva
-        ? { ...atividadeRoteiro, ...atividadeSalva, descricao: atividadeRoteiro.descricao }
-        : atividadeRoteiro;
-    });
-    const chavesRoteiro = new Set(atividadesRoteiro.map((atividade) => normalizarAtividadeRoteiro(atividade.descricao)));
-    atividadesSalvas.forEach((atividade) => {
-      if (!chavesRoteiro.has(normalizarAtividadeRoteiro(atividade.descricao))) {
-        atividades.push(atividade);
-      }
-    });
+    const atividadesRoteiro = deduplicarAtividadesRoteiro(diaRoteiro.atividades || []);
+    const atividadesSalvas = deduplicarAtividadesRoteiro(
+      (diaSalvo?.atividades || []).filter((atividade) =>
+        atividadesRoteiro.length === 0 ||
+        !/^sugest[aã]o\s+ia$/i.test(String(atividade.tipo || "").trim()),
+      ),
+    );
+    const atividadesMescladas = atividadesRoteiro.length > 0
+      ? [...atividadesRoteiro, ...atividadesSalvas]
+      : atividadesSalvas;
+    const atividades = mesclarAtividadesEmUmItem(atividadesMescladas);
 
     return {
       ...diaRoteiro,
@@ -566,7 +623,11 @@ function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string)
 
   diasSalvos.forEach((dia, index) => {
     if (!indicesSalvosUsados.has(index)) {
-      diasMesclados.push({ ...dia, id: dia.id ?? diasMesclados.length + 1 });
+      diasMesclados.push({
+        ...dia,
+        id: dia.id ?? diasMesclados.length + 1,
+        atividades: mesclarAtividadesEmUmItem(dia.atividades),
+      });
     }
   });
 
@@ -2415,6 +2476,9 @@ export default function RoteiroOrcamento() {
                   {diasRoteiroExibicao.map((dia, idx) => {
                     const ativo = diaSelecionado?.id === dia.id;
                     const tituloDia = `Dia ${idx + 1}`;
+                    const dataDiaNormalizada = dia.data ? normalizarDataRoteiro(dia.data) : "";
+                    const dataDiaPartes = dataDiaNormalizada.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                    const dataDia = dataDiaPartes ? `${dataDiaPartes[3]}/${dataDiaPartes[2]}` : "";
 
                     return (
                       <button
@@ -2427,6 +2491,11 @@ export default function RoteiroOrcamento() {
                         <span className="block text-sm font-bold leading-tight">
                           {tituloDia}
                         </span>
+                        {dataDia && (
+                          <span className={`mt-1 block text-[11px] leading-tight ${ativo ? "text-white/75" : "text-slate-500"}`}>
+                            {dataDia}
+                          </span>
+                        )}
                       </button>
                     );
                   })}
@@ -2436,13 +2505,8 @@ export default function RoteiroOrcamento() {
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-semibold text-[#0a0534]">
-                        {diaSelecionado.titulo || `Dia ${diasRoteiroExibicao.findIndex((dia) => dia.id === diaSelecionado.id) + 1}`}
+                        {removerDataTituloDia(diaSelecionado.titulo) || `Dia ${diasRoteiroExibicao.findIndex((dia) => dia.id === diaSelecionado.id) + 1}`}
                       </h3>
-                      {diaSelecionado.data && (
-                        <span className="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-slate-600 shadow-sm">
-                          {new Date(`${diaSelecionado.data}T00:00:00`).toLocaleDateString("pt-BR")}
-                        </span>
-                      )}
                     </div>
 
                     <div className="space-y-3">
