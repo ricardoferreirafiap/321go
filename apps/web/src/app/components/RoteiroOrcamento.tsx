@@ -426,6 +426,31 @@ function extrairDiasDoRoteiro(texto: string): DiaRoteiroExibicao[] {
     }
 
     const linhaDia = textoLimpo.replace(/^[-*•]\s*/, "");
+    const matchCabecalhoComData = linhaDia.match(/^(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\s*[–—-]\s*(.+)$/);
+    if (matchCabecalhoComData) {
+      const numeroDia = dias.length + 1;
+      const dataInformada = matchCabecalhoComData[1];
+      const partesTitulo = matchCabecalhoComData[2].split("|").map((parte) => parte.trim()).filter(Boolean);
+      const tituloCompleto = partesTitulo.length > 1
+        ? partesTitulo.join(" | ")
+        : matchCabecalhoComData[2].trim();
+      const data = dataInformada.includes("/")
+        ? (() => {
+            const [dia, mes, anoOriginal] = dataInformada.split("/");
+            const ano = anoOriginal
+              ? anoOriginal.length === 2 ? `20${anoOriginal}` : anoOriginal
+              : "";
+            return ano
+              ? `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`
+              : dataInformada;
+          })()
+        : undefined;
+
+      criarDia(`Dia ${numeroDia} - ${tituloCompleto}`);
+      diaAtual!.data = data;
+      continue;
+    }
+
     const matchDia = linhaDia.match(/^(?:\d+\s*[).:-]\s*)?dia\s*0*(\d+)\s*(?:[-:–—]\s*|\(\s*)?(.*)$/i);
     if (matchDia) {
       const numeroDia = Number(matchDia[1]);
@@ -480,10 +505,94 @@ function normalizarDataRoteiro(data?: string): string {
   const iso = valor.match(/^(\d{4}-\d{2}-\d{2})/);
   if (iso) return iso[1];
 
-  const brasileira = valor.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  const brasileira = valor.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
   if (!brasileira) return "";
-  const ano = brasileira[3].length === 2 ? `20${brasileira[3]}` : brasileira[3];
-  return `${ano}-${brasileira[2].padStart(2, "0")}-${brasileira[1].padStart(2, "0")}`;
+  const anoInformado = brasileira[3]
+    ? brasileira[3].length === 2 ? `20${brasileira[3]}` : brasileira[3]
+    : "";
+  return anoInformado
+    ? `${anoInformado}-${brasileira[2].padStart(2, "0")}-${brasileira[1].padStart(2, "0")}`
+    : `${brasileira[2].padStart(2, "0")}-${brasileira[1].padStart(2, "0")}`;
+}
+
+function extrairDataDoTituloDia(titulo?: string): string {
+  const texto = String(titulo || "").trim();
+  const completa = texto.match(/\b(\d{1,2}\/\d{1,2}\/\d{2,4})\b/);
+  if (completa) return completa[1];
+
+  const curta = texto.match(/\b(\d{1,2}\/\d{1,2})\b/);
+  return curta ? curta[1] : "";
+}
+
+function inferirDatasSequenciais(dias: DiaRoteiroExibicao[]): DiaRoteiroExibicao[] {
+  const anos = dias
+    .map((dia) => {
+      const valor = String(dia.data || extrairDataDoTituloDia(dia.titulo) || "");
+      const completa = valor.match(/\b\d{1,2}\/\d{1,2}\/(\d{2,4})\b/);
+      if (completa) return completa[1].length === 2 ? `20${completa[1]}` : completa[1];
+      const iso = valor.match(/^(\d{4})-\d{2}-\d{2}/);
+      return iso ? iso[1] : "";
+    })
+    .find((ano) => ano);
+  const anoViagem = anos || "";
+
+  const resultado = dias.map((dia) => ({ ...dia }));
+
+  resultado.forEach((dia) => {
+    if (dia.data) {
+      const normalizada = normalizarDataRoteiro(dia.data);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(normalizada)) {
+        dia.data = normalizada;
+        return;
+      }
+    }
+
+    const tituloOuData = String(dia.data || extrairDataDoTituloDia(dia.titulo) || "");
+    const curta = tituloOuData.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
+    if (curta) {
+      const ano = curta[3]
+        ? curta[3].length === 2 ? `20${curta[3]}` : curta[3]
+        : anoViagem;
+      if (ano) {
+        dia.data = `${ano}-${curta[2].padStart(2, "0")}-${curta[1].padStart(2, "0")}`;
+      }
+    }
+  });
+
+  resultado.forEach((dia, index) => {
+    if (dia.data) return;
+
+    let dataAnterior = "";
+    for (let anterior = index - 1; anterior >= 0 && !dataAnterior; anterior--) {
+      dataAnterior = resultado[anterior].data || "";
+    }
+    if (dataAnterior) {
+      const [ano, mes, diaMes] = dataAnterior.split("-").map(Number);
+      const proxima = new Date(ano, mes - 1, diaMes + 1);
+      dia.data = [
+        proxima.getFullYear(),
+        String(proxima.getMonth() + 1).padStart(2, "0"),
+        String(proxima.getDate()).padStart(2, "0"),
+      ].join("-");
+      return;
+    }
+
+    let dataPosterior = "";
+    for (let posterior = index + 1; posterior < resultado.length && !dataPosterior; posterior++) {
+      dataPosterior = resultado[posterior].data || "";
+    }
+    if (dataPosterior) {
+      const [ano, mes, diaMes] = dataPosterior.split("-").map(Number);
+      const anterior = new Date(ano, mes - 1, diaMes - (resultado.length - index));
+      dia.data = [
+        anterior.getFullYear(),
+        String(anterior.getMonth() + 1).padStart(2, "0"),
+        String(anterior.getDate()).padStart(2, "0"),
+      ].join("-");
+    }
+  });
+
+  return resultado;
 }
 
 function removerDataTituloDia(titulo: string): string {
@@ -493,6 +602,35 @@ function removerDataTituloDia(titulo: string): string {
     .replace(/\s{2,}/g, " ")
     .replace(/\s*[-–—:]\s*$/, "")
     .trim();
+}
+
+function formatarCabecalhoDia(dia: DiaRoteiroExibicao, numeroDia: number): string {
+  const tituloLimpo = removerDataTituloDia(dia.titulo)
+    .replace(/^dia\s*0*\d+\s*(?:[-–—:|]\s*)?/i, "")
+    .trim();
+
+  const valorData = String(dia.data || extrairDataDoTituloDia(dia.titulo) || "").trim();
+  const dataNormalizada = normalizarDataRoteiro(valorData);
+  let dataFormatada = "";
+  let diaSemana = "";
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dataNormalizada)) {
+    const [ano, mes, diaMes] = dataNormalizada.split("-").map(Number);
+    const data = new Date(ano, mes - 1, diaMes);
+    dataFormatada = `${String(diaMes).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
+    diaSemana = data.toLocaleDateString("pt-BR", { weekday: "long" }).toUpperCase();
+  } else {
+    const dataCurta = valorData.match(/^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?/);
+    if (dataCurta) {
+      dataFormatada = `${dataCurta[1].padStart(2, "0")}/${dataCurta[2].padStart(2, "0")}`;
+    }
+  }
+
+  const identificacao = [dataFormatada, diaSemana ? `– ${diaSemana}` : ""].filter(Boolean).join(" ");
+  const titulo = tituloLimpo || `DIA ${numeroDia}`;
+
+  const cabecalho = [identificacao, titulo].filter(Boolean).join(" | ");
+  return `${cabecalho}:`;
 }
 
 function normalizarAtividadeRoteiro(descricao: string): string {
@@ -542,29 +680,12 @@ function deduplicarAtividadesRoteiro(atividades: DiaRoteiroExibicao["atividades"
   });
 }
 
-function mesclarAtividadesEmUmItem(
-  atividades: DiaRoteiroExibicao["atividades"],
-): DiaRoteiroExibicao["atividades"] {
-  const atividadesUnicas = deduplicarAtividadesRoteiro(atividades);
-  if (atividadesUnicas.length === 0) return [];
-
-  const primeira = atividadesUnicas[0];
-  const descricoes = atividadesUnicas
-    .map((atividade) => String(atividade.descricao || "").trim())
-    .filter(Boolean);
-
-  return [{
-    ...primeira,
-    descricao: descricoes.join(" "),
-  }];
-}
-
 function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string): DiaRoteiroExibicao[] {
   const diasSalvos: DiaRoteiroExibicao[] = Array.isArray(dayByDay)
     ? dayByDay.map((dia, index) => ({
         id: dia.id ?? index + 1,
         titulo: String(dia.titulo || `Dia ${index + 1}`).trim(),
-        data: dia.data,
+        data: dia.data || extrairDataDoTituloDia(dia.titulo),
         atividades: Array.isArray(dia.atividades)
           ? filtrarAtividadesDayByDay(dia.atividades).map((atividade: any, atividadeIndex: number) => ({
               id: atividade.id ?? atividadeIndex + 1,
@@ -577,7 +698,7 @@ function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string)
     : [];
   const diasDoRoteiro = extrairDiasDoRoteiro(roteiro);
 
-  if (diasDoRoteiro.length === 0) return diasSalvos;
+  if (diasDoRoteiro.length === 0) return inferirDatasSequenciais(diasSalvos);
 
   const indicesSalvosUsados = new Set<number>();
   const diasMesclados = diasDoRoteiro.map((diaRoteiro, index) => {
@@ -610,13 +731,13 @@ function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string)
     const atividadesMescladas = atividadesRoteiro.length > 0
       ? [...atividadesRoteiro, ...atividadesSalvas]
       : atividadesSalvas;
-    const atividades = mesclarAtividadesEmUmItem(atividadesMescladas);
+    const atividades = deduplicarAtividadesRoteiro(atividadesMescladas);
 
     return {
       ...diaRoteiro,
       id: diaSalvo?.id ?? index + 1,
       titulo: diaRoteiro.titulo || diaSalvo?.titulo || `Dia ${index + 1}`,
-      data: diaRoteiro.data || diaSalvo?.data,
+      data: diaRoteiro.data || diaSalvo?.data || extrairDataDoTituloDia(diaRoteiro.titulo),
       atividades,
     };
   });
@@ -626,12 +747,12 @@ function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string)
       diasMesclados.push({
         ...dia,
         id: dia.id ?? diasMesclados.length + 1,
-        atividades: mesclarAtividadesEmUmItem(dia.atividades),
+        atividades: deduplicarAtividadesRoteiro(dia.atividades),
       });
     }
   });
 
-  return diasMesclados;
+  return inferirDatasSequenciais(diasMesclados);
 }
 
 function extrairBlocosRoteiro(texto: string): { cabecalho: string; blocos: BlocoRoteiro[] } {
@@ -2476,9 +2597,15 @@ export default function RoteiroOrcamento() {
                   {diasRoteiroExibicao.map((dia, idx) => {
                     const ativo = diaSelecionado?.id === dia.id;
                     const tituloDia = `Dia ${idx + 1}`;
-                    const dataDiaNormalizada = dia.data ? normalizarDataRoteiro(dia.data) : "";
+                    const valorDataDia = String(dia.data || extrairDataDoTituloDia(dia.titulo) || "").trim();
+                    const dataDiaNormalizada = valorDataDia ? normalizarDataRoteiro(valorDataDia) : "";
                     const dataDiaPartes = dataDiaNormalizada.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-                    const dataDia = dataDiaPartes ? `${dataDiaPartes[3]}/${dataDiaPartes[2]}` : "";
+                    const dataDiaCurta = valorDataDia.match(/^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?/);
+                    const dataDia = dataDiaPartes
+                      ? `${dataDiaPartes[3]}/${dataDiaPartes[2]}`
+                      : dataDiaCurta
+                        ? `${dataDiaCurta[1].padStart(2, "0")}/${dataDiaCurta[2].padStart(2, "0")}`
+                        : "";
 
                     return (
                       <button
@@ -2505,42 +2632,32 @@ export default function RoteiroOrcamento() {
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
                       <h3 className="text-lg font-semibold text-[#0a0534]">
-                        {removerDataTituloDia(diaSelecionado.titulo) || `Dia ${diasRoteiroExibicao.findIndex((dia) => dia.id === diaSelecionado.id) + 1}`}
+                        {formatarCabecalhoDia(
+                          diaSelecionado,
+                          diasRoteiroExibicao.findIndex((dia) => dia.id === diaSelecionado.id) + 1,
+                        )}
                       </h3>
                     </div>
 
-                    <div className="space-y-3">
+                    <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">
                       {(diaSelecionado.atividades || []).map((atividade) => (
-                        <div key={atividade.id} className="rounded-xl border border-white bg-white p-3 shadow-sm">
-                          <div className="flex items-start gap-2">
-                            <span className="mt-2 inline-flex h-2 w-2 shrink-0 rounded-full bg-[#e07b20]" aria-hidden="true" />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm leading-6 text-slate-700">
-                                {atividade.descricao || "Atividade sem descrição."}
-                              </p>
-                              <div className="mt-2 flex flex-wrap items-center gap-2">
-                                {atividade.hora && (
-                                  <span className="text-xs font-semibold uppercase tracking-[0.14em] text-[#e07b20]">
-                                    {atividade.hora}
-                                  </span>
-                                )}
-                                {atividade.tipo && !/^sugest[aã]o\s+ia$/i.test(String(atividade.tipo)) && (
-                                  <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
-                                    {atividade.tipo}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                        <li key={atividade.id}>
+                          {atividade.hora && (
+                            <strong className="mr-1 text-[#e07b20]">{atividade.hora}</strong>
+                          )}
+                          {atividade.descricao || "Atividade sem descrição."}
+                          {atividade.tipo && !/^sugest[aã]o\s+ia$/i.test(String(atividade.tipo)) && (
+                            <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                              {atividade.tipo}
+                            </span>
+                          )}
+                        </li>
                       ))}
 
                       {(diaSelecionado.atividades || []).length === 0 && (
-                        <p className="text-sm text-slate-600">
-                          Nenhuma atividade cadastrada para este dia.
-                        </p>
+                        <li>Nenhuma atividade cadastrada para este dia.</li>
                       )}
-                    </div>
+                    </ul>
                   </div>
                 )}
               </>
