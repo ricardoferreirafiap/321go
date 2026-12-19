@@ -325,7 +325,7 @@ function normalizarTextoRoteiro(texto: string): string {
     .replace(/\*\*/g, '')
     .replace(/__/g, '')
     .replace(/(\d+\))\s+/g, '\n$1 ')
-    .replace(/\s+(Dia\s+\d+[:\-])/gi, '\n$1')
+    .replace(/\s+(Dia\s+\d+)\s*(?=[-:–—])/gi, '\n$1 ')
     .replace(/\s+(Dia a dia sugerido|Resumo inspirador)/gi, '\n\n$1')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -604,7 +604,10 @@ function removerDataTituloDia(titulo: string): string {
     .trim();
 }
 
-function formatarCabecalhoDia(dia: DiaRoteiroExibicao, numeroDia: number): string {
+function formatarCabecalhoDia(dia: DiaRoteiroExibicao, numeroDia: number): {
+  prefixo: string;
+  titulo: string;
+} {
   const tituloLimpo = removerDataTituloDia(dia.titulo)
     .replace(/^dia\s*0*\d+\s*(?:[-–—:|]\s*)?/i, "")
     .trim();
@@ -612,25 +615,32 @@ function formatarCabecalhoDia(dia: DiaRoteiroExibicao, numeroDia: number): strin
   const valorData = String(dia.data || extrairDataDoTituloDia(dia.titulo) || "").trim();
   const dataNormalizada = normalizarDataRoteiro(valorData);
   let dataFormatada = "";
-  let diaSemana = "";
 
   if (/^\d{4}-\d{2}-\d{2}$/.test(dataNormalizada)) {
-    const [ano, mes, diaMes] = dataNormalizada.split("-").map(Number);
-    const data = new Date(ano, mes - 1, diaMes);
-    dataFormatada = `${String(diaMes).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
-    diaSemana = data.toLocaleDateString("pt-BR", { weekday: "long" }).toUpperCase();
+    const [ano, mes, diaMes] = dataNormalizada.split("-");
+    dataFormatada = `${diaMes}/${mes}/${ano}`;
   } else {
-    const dataCurta = valorData.match(/^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?/);
+    const dataCurta = valorData.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/);
     if (dataCurta) {
-      dataFormatada = `${dataCurta[1].padStart(2, "0")}/${dataCurta[2].padStart(2, "0")}`;
+      const ano = dataCurta[3]
+        ? dataCurta[3].length === 2 ? `20${dataCurta[3]}` : dataCurta[3]
+        : "";
+      dataFormatada = [
+        `${dataCurta[1].padStart(2, "0")}/${dataCurta[2].padStart(2, "0")}`,
+        ano,
+      ].filter(Boolean).join("/");
     }
   }
 
-  const identificacao = [dataFormatada, diaSemana ? `– ${diaSemana}` : ""].filter(Boolean).join(" ");
-  const titulo = tituloLimpo || `DIA ${numeroDia}`;
+  const prefixo = [
+    `Dia ${numeroDia}`,
+    dataFormatada,
+  ].filter(Boolean).join(" - ");
 
-  const cabecalho = [identificacao, titulo].filter(Boolean).join(" | ");
-  return `${cabecalho}:`;
+  return {
+    prefixo: prefixo || `Dia ${numeroDia}`,
+    titulo: tituloLimpo,
+  };
 }
 
 function normalizarAtividadeRoteiro(descricao: string): string {
@@ -773,7 +783,8 @@ function extrairBlocosRoteiro(texto: string): { cabecalho: string; blocos: Bloco
       continue;
     }
 
-    const matchDia = textoLimpo.match(/^(dia\s+\d+)(?:\s*[-:–]\s*(.+))?/i);
+    const linhaDia = textoLimpo.replace(/^[-*•]\s*/, "");
+    const matchDia = linhaDia.match(/^(dia\s+\d+)(?:\s*[-:–—]\s*(.+))?/i);
     if (matchDia) {
       const titulo = matchDia[2]?.trim()
         ? `${matchDia[1].replace(/\s+/g, ' ').replace(/^dia/i, 'Dia')} - ${matchDia[2].trim()}`
@@ -843,11 +854,77 @@ function separarSecoesUltimoDia(linhas: string[]): {
   return { linhasPrincipais, secoesFinais };
 }
 
-function RenderRoteiroTexto({ texto }: { texto: string }) {
+function separarTituloERestoRoteiro(titulo: string): { prefixo: string; resto: string } {
+  const tituloLimpo = titulo
+    .replace(/\s*[-–—]\s*$/, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+
+  const comData = tituloLimpo.match(
+    /^(Dia\s+\d+)\s*[-–—]\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|\d{4}-\d{2}-\d{2})(?:\s*[-–—]\s*(.+))?$/i,
+  );
+
+  if (comData) {
+    return {
+      prefixo: `${comData[1]} - ${comData[2]}`.trim(),
+      resto: (comData[3] || "").trim(),
+    };
+  }
+
+  const separacao = tituloLimpo.match(/^(.+?)\s*[-–—]\s*(.+)$/);
+  if (separacao) {
+    return {
+      prefixo: separacao[1].trim(),
+      resto: separacao[2].trim(),
+    };
+  }
+
+  return { prefixo: tituloLimpo, resto: "" };
+}
+
+function RenderRoteiroTexto({ texto, diasSalvos = [] }: {
+  texto: string;
+  diasSalvos?: DiaRoteiroExibicao[];
+}) {
   const { cabecalho, blocos } = extrairBlocosRoteiro(texto);
+  const numerosDias = new Set(
+    blocos
+      .map((bloco) => Number(bloco.titulo.match(/^dia\s+(\d+)/i)?.[1]))
+      .filter((numeroDia) => Number.isInteger(numeroDia) && numeroDia > 0),
+  );
+  const blocosCompletos = [...blocos];
+
+  diasSalvos.forEach((dia, index) => {
+    const numeroDia = index + 1;
+    if (numerosDias.has(numeroDia)) return;
+
+    const dataNormalizada = normalizarDataRoteiro(
+      String(dia.data || extrairDataDoTituloDia(dia.titulo) || ""),
+    );
+    const partesData = dataNormalizada.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const data = partesData
+      ? `${partesData[3]}/${partesData[2]}/${partesData[1]}`
+      : dataNormalizada.match(/^(\d{2})-(\d{2})$/)
+        ? `${dataNormalizada.slice(3, 5)}/${dataNormalizada.slice(0, 2)}`
+        : "";
+    const tituloDia = removerDataTituloDia(dia.titulo)
+      .replace(/^dia\s*0*\d+\s*(?:[-–—:|]\s*)?/i, "")
+      .trim();
+    const linhasAtividades = (dia.atividades || [])
+      .map((atividade) => [atividade.hora, atividade.descricao].filter(Boolean).join(" - "))
+      .filter(Boolean);
+
+    blocosCompletos.push({
+      id: blocosCompletos.length + 1,
+      titulo: [`Dia ${numeroDia}`, data, tituloDia].filter(Boolean).join(" - "),
+      linhas: linhasAtividades,
+    });
+    numerosDias.add(numeroDia);
+  });
+
   const secoesFinais: SecaoRoteiroFinal[] = [];
-  const blocosPrincipais = blocos.map((bloco, index) => {
-    if (index !== blocos.length - 1) {
+  const blocosPrincipais = blocosCompletos.map((bloco, index) => {
+    if (index !== blocosCompletos.length - 1) {
       return bloco;
     }
 
@@ -868,7 +945,7 @@ function RenderRoteiroTexto({ texto }: { texto: string }) {
         </p>
       )}
 
-      {blocos.length > 0 ? (
+      {blocosCompletos.length > 0 ? (
         <>
           <div className="relative pl-5">
             <div className="absolute left-2.5 top-1 bottom-1 w-px bg-white/15" aria-hidden="true" />
@@ -879,17 +956,26 @@ function RenderRoteiroTexto({ texto }: { texto: string }) {
                   <span className="absolute -left-[2px] top-6 inline-flex h-4 w-4 items-center justify-center rounded-full border-2 border-[#ff8b1f] bg-[#0b0635] shadow-[0_0_0_4px_rgba(255,139,31,0.15)]" aria-hidden="true" />
 
                   <div className="rounded-[22px] bg-[#1c1848] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:px-5 sm:py-5">
-                    <p className="text-[13px] font-extrabold uppercase tracking-[0.18em] text-[#ff8b1f]">
-                      {bloco.titulo}
-                    </p>
-
-                    <div className="mt-2 space-y-2">
-                      {bloco.linhas.map((linha, idx) => (
-                        <p key={`${bloco.id}-${idx}`} className={`text-[14px] leading-7 text-white/82 ${idx === 0 ? 'font-semibold text-white' : ''}`}>
-                          {linha}
-                        </p>
-                      ))}
-                    </div>
+                    {(() => {
+                      const titulo = separarTituloERestoRoteiro(bloco.titulo);
+                      return (
+                        <>
+                          <p className="text-[14px] font-bold leading-6 text-[#ff8b1f]">
+                            {titulo.prefixo}
+                          </p>
+                          <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-6 text-slate-300 marker:text-[#ff8b1f]/70">
+                            {titulo.resto && (
+                              <li className="font-normal">{titulo.resto}</li>
+                            )}
+                            {bloco.linhas.map((linha, idx) => (
+                              <li key={`${bloco.id}-${idx}`} className="font-normal">
+                                {linha}
+                              </li>
+                            ))}
+                          </ul>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               ))}
@@ -900,16 +986,16 @@ function RenderRoteiroTexto({ texto }: { texto: string }) {
             <div className="mt-4 space-y-3">
               {secoesFinais.map((secao) => (
                 <div key={secao.titulo} className="rounded-[22px] bg-[#1c1848] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] sm:px-5 sm:py-5">
-                  <p className="text-[13px] font-extrabold uppercase tracking-[0.18em] text-[#ff8b1f]">
+                  <p className="text-[14px] font-bold leading-6 text-[#ff8b1f]">
                     {secao.titulo}
                   </p>
-                  <div className="mt-2 space-y-2">
+                  <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-6 text-slate-300 marker:text-[#ff8b1f]/70">
                     {secao.linhas.map((linha, idx) => (
-                      <p key={`${secao.titulo}-${idx}`} className={`text-[14px] leading-7 text-white/82 ${idx === 0 ? 'font-semibold text-white' : ''}`}>
+                      <li key={`${secao.titulo}-${idx}`} className="font-normal">
                         {linha}
-                      </p>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </div>
               ))}
             </div>
@@ -917,11 +1003,24 @@ function RenderRoteiroTexto({ texto }: { texto: string }) {
         </>
       ) : (
         <div className="rounded-[22px] bg-[#1c1848] px-4 py-5 text-white/80">
-          {linhasSoltas.map((linha, index) => (
-            <p key={`roteiro-line-${index}`} className={index === 0 ? 'text-[14px] font-semibold uppercase tracking-[0.18em] text-[#ff8b1f]' : 'mt-2 text-[14px] leading-7 text-white/82'}>
-              {linha}
-            </p>
-          ))}
+          {linhasSoltas.length > 0 && (
+            <>
+              {linhasSoltas[0] && (
+                <p className="text-[14px] font-bold leading-6 text-[#ff8b1f]">
+                  {linhasSoltas[0]}
+                </p>
+              )}
+              {linhasSoltas.length > 1 && (
+                <ul className="mt-2 list-disc space-y-1.5 pl-5 text-[13px] leading-6 text-slate-300 marker:text-[#ff8b1f]/70">
+                  {linhasSoltas.slice(1).map((linha, index) => (
+                    <li key={`roteiro-line-${index}`} className="font-normal">
+                      {linha}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>
@@ -2579,7 +2678,7 @@ export default function RoteiroOrcamento() {
             <TituloSecao titulo="Roteiro" Icone={RoteiroReferenceIcon} />
           </div>
           <div className="bg-[#0b0635] p-4 sm:p-5">
-            <RenderRoteiroTexto texto={orc.roteiro} />
+            <RenderRoteiroTexto texto={orc.roteiro} diasSalvos={diasRoteiroExibicao} />
           </div>
         </Card>
       )}
@@ -2631,15 +2730,33 @@ export default function RoteiroOrcamento() {
                 {diaSelecionado && (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                     <div className="mb-3 flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-semibold text-[#0a0534]">
-                        {formatarCabecalhoDia(
+                      {(() => {
+                        const cabecalho = formatarCabecalhoDia(
                           diaSelecionado,
                           diasRoteiroExibicao.findIndex((dia) => dia.id === diaSelecionado.id) + 1,
-                        )}
-                      </h3>
+                        );
+
+                        return (
+                          <h3 className="w-full text-base leading-snug text-[#0a0534] sm:text-lg">
+                            <span className="block font-bold">{cabecalho.prefixo}</span>
+                          </h3>
+                        );
+                      })()}
                     </div>
 
                     <ul className="list-disc space-y-2 pl-5 text-sm leading-6 text-slate-700">
+                      {(() => {
+                        const cabecalho = formatarCabecalhoDia(
+                          diaSelecionado,
+                          diasRoteiroExibicao.findIndex((dia) => dia.id === diaSelecionado.id) + 1,
+                        );
+
+                        return cabecalho.titulo ? (
+                          <li className="font-medium text-slate-600">
+                            {cabecalho.titulo}
+                          </li>
+                        ) : null;
+                      })()}
                       {(diaSelecionado.atividades || []).map((atividade) => (
                         <li key={atividade.id}>
                           {atividade.hora && (
