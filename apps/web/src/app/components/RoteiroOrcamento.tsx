@@ -1944,7 +1944,7 @@ export default function RoteiroOrcamento() {
     { id: "seguro", titulo: "Seguro", icone: SeguroReferenceIcon, classe: "bg-[#0a0534] text-white hover:bg-[#140a4d]", disponivel: possuiSeguro },
     { id: "transporte", titulo: "Transportes", icone: TransportesReferenceIcon, classe: "bg-[#0a0534] text-white hover:bg-[#140a4d]", disponivel: Boolean(orc.transporte?.length) },
     { id: "restaurantes", titulo: "Restaurantes", icone: RestaurantesReferenceIcon, classe: "bg-[#0a0534] text-white hover:bg-[#140a4d]", disponivel: Boolean(orc.restaurante?.length) },
-    { id: "experiencias", titulo: "Experiencias", icone: ExperienciasReferenceIcon, classe: "bg-[#0a0534] text-white hover:bg-[#140a4d]", disponivel: Boolean(orc.experiencias?.length) },
+    { id: "experiencias", titulo: "Experiências", icone: ExperienciasReferenceIcon, classe: "bg-[#0a0534] text-white hover:bg-[#140a4d]", disponivel: Boolean(orc.experiencias?.length) },
     { id: "passageiros", titulo: "Passageiros", icone: RoteiroReferenceIcon, classe: "bg-[#0a0534] text-white hover:bg-[#140a4d]", disponivel: Boolean(listaPassageiros.length) },
   ].filter((item) => item.disponivel);
 
@@ -3087,31 +3087,57 @@ export default function RoteiroOrcamento() {
       {orc.experiencias && orc.experiencias.length > 0 && itemAtivo === "experiencias" && (
         <Card id="experiencias" className="overflow-hidden mb-6 scroll-mt-4">
           <div className="p-3" style={{ backgroundColor: COR_PRINCIPAL }}>
-            <TituloSecao titulo="Experiencias" Icone={ExperienciasReferenceIcon} />
+            <div className="flex items-center justify-between gap-3">
+              <TituloSecao titulo="Experiências" Icone={ExperienciasReferenceIcon} />
+              <span className="shrink-0 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white">
+                {orc.experiencias.length} {orc.experiencias.length === 1 ? "experiência" : "experiências"}
+              </span>
+            </div>
           </div>
-          <div className="p-4 space-y-3">
+          <div className="p-4 space-y-4 sm:p-5">
             {orc.experiencias.map((e: any, idx: number) => (
-              <div key={idx} className="p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p className="font-semibold text-gray-900 text-sm">{sanitizarTextoPublico(e.nome) || `Experiência ${idx + 1}`}</p>
-                  {sanitizarTextoPublico(e.tipo) && (
-                    <span className="text-xs bg-pink-100 text-pink-700 px-2 py-0.5 rounded">{sanitizarTextoPublico(e.tipo)}</span>
-                  )}
-                  {sanitizarTextoPublico(e.operador) && (
-                    <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded">{sanitizarTextoPublico(e.operador)}</span>
-                  )}
+              <article key={e.id ?? idx} className="relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <div className="absolute inset-y-0 left-0 w-1" style={{ backgroundColor: COR_DESTAQUE }} />
+                <div className="p-4 pl-5 sm:p-5 sm:pl-6">
+                  <div className="flex items-start gap-3">
+                    <div
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white"
+                      style={{ backgroundColor: COR_PRINCIPAL }}
+                      aria-label={`Experiência ${idx + 1}`}
+                    >
+                      {String(idx + 1).padStart(2, "0")}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-lg font-bold leading-tight text-[#0a0534] sm:text-xl">
+                        {sanitizarTextoPublico(e.nome) || `Experiência ${idx + 1}`}
+                      </h3>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {sanitizarTextoPublico(e.tipo) && (
+                          <span className="text-xs bg-pink-100 text-pink-700 px-2 py-0.5 rounded">{sanitizarTextoPublico(e.tipo)}</span>
+                        )}
+                        {sanitizarTextoPublico(e.operador) && (
+                          <span className="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded">{sanitizarTextoPublico(e.operador)}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
                 </div>
+                <div className="border-t border-gray-100 px-4 pb-4 pl-5 sm:px-5 sm:pb-5 sm:pl-6">
+                  {sanitizarTextoPublico(e.local) && (
+                    <p className="mt-3 flex items-start gap-1.5 text-sm font-medium text-gray-700">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0" style={{ color: COR_DESTAQUE }} />
+                      {sanitizarTextoPublico(e.local)}
+                    </p>
+                  )}
+                  {sanitizarTextoPublico(e.endereco) && <p className="ml-[22px] text-xs text-gray-500">{sanitizarTextoPublico(e.endereco)}</p>}
 
-                {sanitizarTextoPublico(e.local) && <p className="text-sm text-gray-600 mt-1">{sanitizarTextoPublico(e.local)}</p>}
-                {sanitizarTextoPublico(e.endereco) && <p className="text-xs text-gray-500 mt-0.5">{sanitizarTextoPublico(e.endereco)}</p>}
-
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
-                  {e.data && <span>Data: <span className="font-medium text-gray-700">{formatarDataCurta(e.data)}</span></span>}
-                  {sanitizarTextoPublico(e.horario) && <span>Horário: <span className="font-medium text-gray-700">{sanitizarTextoPublico(e.horario)}</span></span>}
-                  {sanitizarTextoPublico(e.duracao) && <span>Duração: <span className="font-medium text-gray-700">{sanitizarTextoPublico(e.duracao)}</span></span>}
-                  {Number(e.qtdPessoas) > 0 && <span><span className="font-medium text-gray-700">{Number(e.qtdPessoas)}</span> pessoa(s)</span>}
-                  {Number(e.preco) > 0 && <span className="font-semibold text-indigo-600">{formatarMoeda(Number(e.preco))}</span>}
-                </div>
+                  <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-gray-50 p-3 text-xs text-gray-500 sm:grid-cols-3">
+                    {e.data && <span>Data: <span className="font-medium text-gray-700">{formatarDataCurta(e.data)}</span></span>}
+                    {sanitizarTextoPublico(e.horario) && <span>Horário: <span className="font-medium text-gray-700">{sanitizarTextoPublico(e.horario)}</span></span>}
+                    {sanitizarTextoPublico(e.duracao) && <span>Duração: <span className="font-medium text-gray-700">{sanitizarTextoPublico(e.duracao)}</span></span>}
+                    {Number(e.qtdPessoas) > 0 && <span><span className="font-medium text-gray-700">{Number(e.qtdPessoas)}</span> pessoa(s)</span>}
+                    {Number(e.preco) > 0 && <span className="font-semibold text-indigo-600">{formatarMoeda(Number(e.preco))}</span>}
+                  </div>
 
                 {sanitizarTextoPublico(e.pontoEncontro) && (
                   <p className="text-xs text-gray-500 mt-1"><span className="font-medium text-gray-700">Ponto de encontro:</span> {sanitizarTextoPublico(e.pontoEncontro)}</p>
@@ -3180,7 +3206,8 @@ export default function RoteiroOrcamento() {
                     </button>
                   )}
                 </div>
-              </div>
+                </div>
+              </article>
             ))}
           </div>
         </Card>
