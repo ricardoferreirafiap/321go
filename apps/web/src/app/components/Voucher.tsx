@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router";
 import {
   Search, Plus, Edit2, X, Check, FileText, ChevronDown, ChevronUp,
-  User, Calendar, MapPin, Sparkles, Star, RefreshCw
+  User, Calendar, MapPin, Sparkles, Star, RefreshCw, Maximize2, Minimize2
 } from "lucide-react"; // Adicionado Sparkles
 import { Card } from "./ui/card";
 import { Input } from "./ui/input";
@@ -693,6 +693,8 @@ export default function Roteiros() {
   const [voos, setVoos] = useState<Voo[]>([]);
   const [hospedagem, setHospedagem] = useState<any[]>([]);
   const [roteiro, setRoteiro] = useState<string>("");
+  const [promptRoteiroExpandido, setPromptRoteiroExpandido] = useState(false);
+  const [roteiroExpandido, setRoteiroExpandido] = useState(false);
   const [roteiroPreviewVersion, setRoteiroPreviewVersion] = useState(0);
   const [dayByDay, setDayByDay] = useState<any[]>([]);
   const [transporte, setTransporte] = useState<any[]>([]);
@@ -2312,29 +2314,59 @@ Substitua os trechos entre colchetes por dados reais e não imprima os colchetes
                               <div className="mb-4">
                                 <div className="flex items-center justify-between gap-2">
                                   <Label htmlFor="prompt-roteiro-ia">Prompt para Sugestão de Roteiro com IA</Label>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={atualizarPromptRoteiroIA}
-                                    title="Atualizar prompt com os dados do roteiro"
-                                    aria-label="Atualizar prompt com os dados do roteiro"
-                                    className="h-7 w-7 p-0 text-gray-500 hover:text-indigo-600"
-                                  >
-                                    <RefreshCw className="h-3.5 w-3.5" />
-                                  </Button>
+                                  <div className="flex items-center gap-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setPromptRoteiroExpandido((expandido) => !expandido)}
+                                      title={promptRoteiroExpandido ? "Minimizar campo" : "Maximizar campo"}
+                                      aria-label={promptRoteiroExpandido ? "Minimizar campo do prompt" : "Maximizar campo do prompt"}
+                                      aria-pressed={promptRoteiroExpandido}
+                                      className="h-7 w-7 p-0 text-gray-500 hover:text-indigo-600"
+                                    >
+                                      {promptRoteiroExpandido
+                                        ? <Minimize2 className="h-3.5 w-3.5" />
+                                        : <Maximize2 className="h-3.5 w-3.5" />}
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={atualizarPromptRoteiroIA}
+                                      title="Atualizar prompt com os dados do roteiro"
+                                      aria-label="Atualizar prompt com os dados do roteiro"
+                                      className="h-7 w-7 p-0 text-gray-500 hover:text-indigo-600"
+                                    >
+                                      <RefreshCw className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
                                 </div>
                                 <textarea
                                     id="prompt-roteiro-ia"
                                     value={promptRoteiroIA}
                                     onChange={(e) => setPromptRoteiroIA(e.target.value)}
                                     placeholder="Ex.: Roteiro contemplativo, ritmo lento. Inclua uma visita no dia 28 sem alterar os horários cadastrados no Day by Day."
-                                    className="mt-1 h-64 w-full resize-none overflow-y-auto rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    className={`mt-1 ${promptRoteiroExpandido ? "h-[70vh]" : "h-64"} w-full resize-none overflow-y-auto rounded-md border border-input bg-input-background px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50`}
                                 />
                               </div>
                               <div className="mb-2 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
                                   <Label htmlFor="roteiro-texto">Roteiro</Label>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setRoteiroExpandido((expandido) => !expandido)}
+                                    title={roteiroExpandido ? "Minimizar campo" : "Maximizar campo"}
+                                    aria-label={roteiroExpandido ? "Minimizar campo do roteiro" : "Maximizar campo do roteiro"}
+                                    aria-pressed={roteiroExpandido}
+                                    className="h-7 w-7 p-0 text-gray-500 hover:text-indigo-600"
+                                  >
+                                    {roteiroExpandido
+                                      ? <Minimize2 className="h-3.5 w-3.5" />
+                                      : <Maximize2 className="h-3.5 w-3.5" />}
+                                  </Button>
                                 </div>
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
                                   <Button
@@ -2349,7 +2381,7 @@ Substitua os trechos entre colchetes por dados reais e não imprima os colchetes
                                   </Button>
                                 </div>
                               </div>
-                              <RoteiroForm roteiro={roteiro} onRoteiroChange={setRoteiro} />
+                              <RoteiroForm roteiro={roteiro} onRoteiroChange={setRoteiro} expandido={roteiroExpandido} />
                             </div>
                         )}
 
