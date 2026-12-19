@@ -1985,7 +1985,7 @@ export default function RoteiroOrcamento() {
   };
 
   return (
-    <div className="mx-auto min-h-screen w-full max-w-4xl overflow-x-hidden bg-[#f0f0f0] px-3 py-4 sm:px-6 sm:py-8" style={{ fontFamily: "Montserrat, sans-serif" }}>
+    <div className="mx-auto min-h-screen w-full max-w-[1280px] overflow-x-hidden bg-[#f0f0f0] px-2 py-4 sm:px-4 sm:py-8" style={{ fontFamily: "Montserrat, sans-serif" }}>
       <div className="mb-6 flex items-start justify-between sm:mb-8">
         <div className="text-center flex-1 group">
           <div className="flex flex-col items-center justify-center gap-2 sm:flex-row sm:gap-3">
@@ -2012,7 +2012,7 @@ export default function RoteiroOrcamento() {
       </div>
 
       {destinoPrincipal !== "Destino da viagem" && (
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-[1280px]">
           <DestinationPhoto
             destination={destinoPrincipal}
             selectedPhoto={orc.fotoRoteiro}

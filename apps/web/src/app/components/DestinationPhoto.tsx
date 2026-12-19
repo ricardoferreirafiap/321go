@@ -281,12 +281,12 @@ export default function DestinationPhoto({
     <div className="mb-6 overflow-hidden rounded-2xl border border-gray-200 shadow-sm">
       <div className="relative">
         {loading && !photoUrl ? (
-          <div className="h-56 w-full animate-pulse bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100" />
+          <div className="h-[208px] w-full animate-pulse bg-gradient-to-r from-gray-100 via-gray-200 to-gray-100 sm:h-[280px]" />
         ) : (
           <img
             src={displayedPhoto || DEFAULT_TRAVEL_IMAGE}
             alt={destination ? `Foto de ${destination}` : "Foto de destino"}
-            className="h-56 w-full object-cover"
+            className="h-[208px] w-full object-cover sm:h-[280px]"
             loading="lazy"
           />
         )}
