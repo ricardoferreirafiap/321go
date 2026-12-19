@@ -42,9 +42,10 @@ type WonderfulResolutionSummary = {
 };
 
 type WonderfulTimingProfile = {
-  profile: 'default' | 'experiences' | 'voucher';
+  profile: 'default' | 'experiences' | 'itinerary' | 'voucher';
   pollIntervalEnvKey?: string;
   timeoutEnvKey?: string;
+  defaultTimeoutMs?: number;
 };
 
 export class AiRepositoryError extends Error {
@@ -237,13 +238,28 @@ export class AiRepository {
     }
 
     const pollIntervalMs = this.resolveWonderfulPollIntervalMs(timingProfile.pollIntervalEnvKey);
-    const maxAttempts = this.resolveWonderfulMaxAttempts(pollIntervalMs, timingProfile.timeoutEnvKey);
+    const maxAttempts = this.resolveWonderfulMaxAttempts(
+      pollIntervalMs,
+      timingProfile.timeoutEnvKey,
+      timingProfile.defaultTimeoutMs,
+      timingProfile.profile === 'itinerary',
+    );
     const taskUrl = `${baseUrl}/api/v1/tasks/${encodeURIComponent(taskId)}`;
+    const pollingTimeoutMs =
+      timingProfile.profile === 'itinerary'
+        ? this.resolveWonderfulTimeoutMs(timingProfile.timeoutEnvKey, timingProfile.defaultTimeoutMs)
+        : maxAttempts * pollIntervalMs;
+    const pollingDeadline = Date.now() + pollingTimeoutMs;
 
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    for (let attempt = 0; attempt < maxAttempts && Date.now() < pollingDeadline; attempt++) {
       if (attempt > 0) {
-        await this.sleep(pollIntervalMs);
+        const remainingMs = pollingDeadline - Date.now();
+        if (remainingMs <= 0) break;
+        await this.sleep(Math.min(pollIntervalMs, remainingMs));
       }
+
+      const remainingMs = pollingDeadline - Date.now();
+      if (remainingMs <= 0) break;
 
       let taskResponse: Response;
       try {
@@ -253,8 +269,14 @@ export class AiRepository {
             'x-api-key': apiKey,
             'x-workspace-id': workspaceId,
           },
+          ...(timingProfile.profile === 'itinerary'
+            ? { signal: AbortSignal.timeout(remainingMs) }
+            : {}),
         });
       } catch {
+        if (timingProfile.profile === 'itinerary' && Date.now() >= pollingDeadline) {
+          break;
+        }
         throw new AiRepositoryError('Falha ao consultar tarefa na Wonderful.', 'AI_PROVIDER_UNAVAILABLE', 502);
       }
 
@@ -457,8 +479,15 @@ export class AiRepository {
       return {
         ...webhookContext,
         tipoSolicitacao: 'montar_roteiro',
-        mensagem: requestMessage,
         payload: webhookContext,
+        mensagem: [
+          requestMessage,
+          `Use exatamente as datas informadas: início ${structuredTravelRequest.startDate} e fim ${structuredTravelRequest.endDate}. Preserve o ano; não substitua por datas do ano atual.`,
+        ].join('\n\n'),
+        prompt: [
+          requestMessage,
+          `Use exatamente as datas informadas: início ${structuredTravelRequest.startDate} e fim ${structuredTravelRequest.endDate}. Preserve o ano; não substitua por datas do ano atual.`,
+        ].join('\n\n'),
         perfilDetalhado: {
           estilo: requestProfile,
           orcamento: requestBudget,
@@ -983,18 +1012,28 @@ export class AiRepository {
     return Math.min(10000, Math.max(1000, Math.floor(raw)));
   }
 
-  private resolveWonderfulMaxAttempts(intervalMs: number, timeoutProfileEnvKey?: string): number {
-    const raw = Number(process.env.WONDERFUL_MAX_ATTEMPTS || 0);
+  private resolveWonderfulMaxAttempts(
+    intervalMs: number,
+    timeoutProfileEnvKey?: string,
+    defaultTimeoutMs?: number,
+    ignoreGlobalMaxAttempts = false,
+  ): number {
+    const raw = ignoreGlobalMaxAttempts ? 0 : Number(process.env.WONDERFUL_MAX_ATTEMPTS || 0);
     if (Number.isFinite(raw) && raw > 0) {
       return Math.max(1, Math.floor(raw));
     }
 
-    const timeoutProfileRaw = timeoutProfileEnvKey ? Number(process.env[timeoutProfileEnvKey] || 0) : 0;
-    const timeoutMsRaw = timeoutProfileRaw > 0 ? timeoutProfileRaw : Number(process.env.WONDERFUL_TIMEOUT_MS || 30000);
-    const timeoutMs = Number.isFinite(timeoutMsRaw) && timeoutMsRaw > 0 ? Math.floor(timeoutMsRaw) : 30000;
+    const timeoutMs = this.resolveWonderfulTimeoutMs(timeoutProfileEnvKey, defaultTimeoutMs);
 
-    // Janela padrao reduzida para evitar latencia longa antes do fallback.
     return Math.max(1, Math.ceil(timeoutMs / intervalMs));
+  }
+
+  private resolveWonderfulTimeoutMs(timeoutProfileEnvKey?: string, defaultTimeoutMs?: number): number {
+    const timeoutProfileRaw = timeoutProfileEnvKey ? Number(process.env[timeoutProfileEnvKey] || 0) : 0;
+    const fallbackTimeoutMs = defaultTimeoutMs || Number(process.env.WONDERFUL_TIMEOUT_MS || 30000);
+    const timeoutMsRaw = timeoutProfileRaw > 0 ? timeoutProfileRaw : fallbackTimeoutMs;
+    const resolvedTimeoutMs = Number.isFinite(timeoutMsRaw) && timeoutMsRaw > 0 ? Math.floor(timeoutMsRaw) : 30000;
+    return defaultTimeoutMs ? Math.min(resolvedTimeoutMs, defaultTimeoutMs) : resolvedTimeoutMs;
   }
 
   private resolveWonderfulTimingProfile(
@@ -1010,7 +1049,7 @@ export class AiRepository {
       payload.payload && typeof payload.payload === 'object' && !Array.isArray(payload.payload)
         ? (payload.payload as Record<string, unknown>)
         : payload;
-    const requestType = String(requestPayload.tipoSolicitacao || '').toLowerCase();
+    const requestType = String(requestPayload.tipoSolicitacao || payload.tipoSolicitacao || '').toLowerCase();
 
     if (
       requestType === 'analise_voucher' ||
@@ -1034,6 +1073,15 @@ export class AiRepository {
         profile: 'experiences',
         pollIntervalEnvKey: 'WONDERFUL_POLL_INTERVAL_MS_EXPERIENCES',
         timeoutEnvKey: 'WONDERFUL_TIMEOUT_MS_EXPERIENCES',
+      };
+    }
+
+    if (requestType === 'montar_roteiro' || normalizedSource.includes('roteiro')) {
+      return {
+        profile: 'itinerary',
+        pollIntervalEnvKey: 'WONDERFUL_POLL_INTERVAL_MS_ITINERARY',
+        timeoutEnvKey: 'WONDERFUL_TIMEOUT_MS_ITINERARY',
+        defaultTimeoutMs: 20 * 60 * 1000,
       };
     }
 

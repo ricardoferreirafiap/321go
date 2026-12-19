@@ -63,10 +63,13 @@ Configure no ambiente do backend:
 - `WONDERFUL_POLL_INTERVAL_MS`: intervalo padrao de polling da tarefa Wonderful (ms).
 - `WONDERFUL_TIMEOUT_MS`: timeout padrao da tarefa Wonderful (ms).
 - `WONDERFUL_MAX_ATTEMPTS`: opcional; se maior que zero, sobrescreve o calculo por timeout.
+- `WONDERFUL_POLL_INTERVAL_MS_ITINERARY`: intervalo de polling para tarefas de roteiro.
+- `WONDERFUL_TIMEOUT_MS_ITINERARY`: timeout para tarefas de roteiro, limitado a 20 minutos; o padrao e 20 minutos.
 - `WONDERFUL_POLL_INTERVAL_MS_EXPERIENCES`: intervalo de polling para chamadas de experiencias.
 - `WONDERFUL_TIMEOUT_MS_EXPERIENCES`: timeout para chamadas de experiencias.
 - `WONDERFUL_POLL_INTERVAL_MS_VOUCHER`: intervalo de polling para chamadas de voucher/analise de documento.
 - `WONDERFUL_TIMEOUT_MS_VOUCHER`: timeout para chamadas de voucher/analise de documento.
+- O polling de roteiros consulta a mesma tarefa por ate 20 minutos; `WONDERFUL_MAX_ATTEMPTS` nao reduz esse prazo.
 - `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_URL`: URL opcional de um webhook exclusivo da Wonderful para análise de arquivos de voucher. Se ausente, a rota `POST /api/ai/wonderful/documentos/analisar` reutiliza `WONDERFUL_WEBHOOK_URL`, mantendo o contexto separado pelo campo `tipoSolicitacao: analise_arquivos_voucher`.
 - `WONDERFUL_DOCUMENT_ANALYSIS_WEBHOOK_SECRET`: opcional; segredo específico desse webhook. Se ausente, usa `WONDERFUL_WEBHOOK_SECRET`.
 

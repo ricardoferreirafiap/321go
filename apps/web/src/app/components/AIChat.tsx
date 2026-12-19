@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Card } from "./ui/card";
 import { Bot, MessageSquarePlus, PanelLeftClose, Send } from "lucide-react";
 import { Button } from "./ui/button";
@@ -327,10 +327,135 @@ function parseBrDate(value: string): Date | null {
   return date;
 }
 
+function renderMarkdownInline(text: string): ReactNode[] {
+  const tokenPattern = /(\[([^\x5D]+)]\(([^)]+)\)|\*\*(.+?)\*\*|__(.+?)__|~~(.+?)~~|`([^`]+)`|\*([^*]+)\*)/g;
+  const nodes: ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = tokenPattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+
+    const key = `inline-${match.index}`;
+    if (match[2] && match[3]) {
+      if (/^https?:\/\//i.test(match[3])) {
+        nodes.push(
+          <a key={key} href={match[3]} target="_blank" rel="noopener noreferrer" className="underline">
+            {match[2]}
+          </a>,
+        );
+      } else {
+        nodes.push(match[2]);
+      }
+    } else if (match[4] || match[5]) {
+      nodes.push(<strong key={key}>{match[4] || match[5]}</strong>);
+    } else if (match[6]) {
+      nodes.push(<del key={key}>{match[6]}</del>);
+    } else if (match[7]) {
+      nodes.push(<code key={key} className="rounded bg-black/5 px-1">{match[7]}</code>);
+    } else if (match[8]) {
+      nodes.push(<em key={key}>{match[8]}</em>);
+    }
+
+    lastIndex = tokenPattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes;
+}
+
+function renderMarkdown(text: string): ReactNode[] {
+  const lines = text.split(/\r?\n/);
+  const blocks: ReactNode[] = [];
+  let index = 0;
+
+  while (index < lines.length) {
+    const line = lines[index];
+    if (!line.trim()) {
+      index++;
+      continue;
+    }
+
+    const fence = line.match(/^\s*```/);
+    if (fence) {
+      const codeLines: string[] = [];
+      index++;
+      while (index < lines.length && !/^\s*```/.test(lines[index])) {
+        codeLines.push(lines[index++]);
+      }
+      if (index < lines.length) index++;
+      blocks.push(
+        <pre key={`block-${index}`} className="overflow-x-auto rounded bg-black/5 p-2 text-xs">
+          <code>{codeLines.join("\n")}</code>
+        </pre>,
+      );
+      continue;
+    }
+
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+    if (heading) {
+      const HeadingTag = `h${heading[1].length}` as "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+      blocks.push(
+        <HeadingTag key={`block-${index}`} className="font-semibold">
+          {renderMarkdownInline(heading[2])}
+        </HeadingTag>,
+      );
+      index++;
+      continue;
+    }
+
+    if (/^\s*(?:[-*_]\s*){3,}$/.test(line)) {
+      blocks.push(<hr key={`block-${index}`} className="border-current/20" />);
+      index++;
+      continue;
+    }
+
+    const listItem = line.match(/^\s*(?:[-*+]|\d+[.)])\s+(.+)$/);
+    if (listItem) {
+      const ordered = /^\s*\d+[.)]/.test(line);
+      const items: string[] = [];
+      while (index < lines.length) {
+        const item = lines[index].match(/^\s*(?:[-*+]|\d+[.)])\s+(.+)$/);
+        if (!item || /^\s*\d+[.)]/.test(lines[index]) !== ordered) break;
+        items.push(item[1]);
+        index++;
+      }
+      const ListTag = ordered ? "ol" : "ul";
+      blocks.push(
+        <ListTag key={`block-${index}`} className={`${ordered ? "list-decimal" : "list-disc"} space-y-1 pl-5`}>
+          {items.map((item, itemIndex) => <li key={itemIndex}>{renderMarkdownInline(item)}</li>)}
+        </ListTag>,
+      );
+      continue;
+    }
+
+    const paragraph: string[] = [];
+    while (
+      index < lines.length &&
+      lines[index].trim() &&
+      !/^\s{0,3}#{1,6}\s+/.test(lines[index]) &&
+      !/^\s*(?:[-*+]|\d+[.)])\s+/.test(lines[index]) &&
+      !/^\s*```/.test(lines[index]) &&
+      !/^\s*(?:[-*_]\s*){3,}$/.test(lines[index])
+    ) {
+      paragraph.push(lines[index++].trim());
+    }
+    blocks.push(<p key={`block-${index}`}>{renderMarkdownInline(paragraph.join(" "))}</p>);
+  }
+
+  return blocks;
+}
+
 export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = useState("");
   const [isSending, setIsSending] = useState(false);
+  const [isGeneratingItinerary, setIsGeneratingItinerary] = useState(false);
   const [quickContext, setQuickContext] = useState<TravelContextDraft>(initialQuickContext);
   const [startMenuStep, setStartMenuStep] = useState<StartMenuStep>("main");
   const [dismissedContextualPromptIndex, setDismissedContextualPromptIndex] = useState<number | null>(null);
@@ -837,6 +962,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
     setMessages(nextMessages);
     setInput("");
     setIsSending(true);
+    setIsGeneratingItinerary(isItineraryRequest);
 
     try {
       const history = nextMessages
@@ -858,6 +984,7 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       setMessages((prev) => [...prev, { sender: "ai", text: fallbackMessage }]);
     } finally {
       setIsSending(false);
+      setIsGeneratingItinerary(false);
     }
   };
 
@@ -1300,11 +1427,19 @@ export default function AIChat({ setAiChatOpen, isMobile = false }: AIChatProps)
       <div className="flex-1 min-h-0 space-y-4 overflow-y-auto p-2 bg-gray-50 rounded-lg">
         {messages.map((message, index) => (
           <div key={`${message.sender}-${index}`} className={`flex ${message.sender === "ai" ? "justify-start" : "justify-end"}`}>
-            <div className={`max-w-xs px-3 py-2 rounded-lg ${message.sender === "ai" ? "bg-blue-100 text-blue-900" : "bg-white shadow-sm"}`}>
-              <p className="text-sm whitespace-pre-wrap">{message.text}</p>
+            <div className={`${message.sender === "ai" ? "max-w-xl bg-blue-100 text-blue-900" : "max-w-xs bg-white shadow-sm"} space-y-2 px-3 py-2 rounded-lg text-sm`}>
+              {message.sender === "ai" ? renderMarkdown(message.text) : <p className="whitespace-pre-wrap">{message.text}</p>}
             </div>
           </div>
         ))}
+
+        {isGeneratingItinerary && (
+          <div className="flex justify-start">
+            <div className="max-w-xs rounded-lg bg-blue-100 px-3 py-2 text-sm text-blue-900" role="status" aria-live="polite">
+              Estamos montando seu roteiro, isso pode levar alguns minutos.
+            </div>
+          </div>
+        )}
 
         {startMenuStep === "main" && messages.length === 1 && (
           <div className="flex justify-start">
