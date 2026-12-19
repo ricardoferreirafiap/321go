@@ -319,6 +319,33 @@ function filtrarAtividadesDayByDay(atividades: any[]): any[] {
   });
 }
 
+function ehInicioDoGuiaNoDayByDay(descricao: string): boolean {
+  const texto = descricao
+    .trim()
+    .replace(/^[-*•]\s*/, '')
+    .replace(/^#{1,6}\s*/, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  return /^(?:🎢\s*)?guia das atracoes\b/.test(texto);
+}
+
+function filtrarAtividadesUltimoDia(atividades: any[]): any[] {
+  const atividadesAteOFimDoDia: any[] = [];
+
+  for (const atividade of atividades) {
+    const descricao = String(atividade?.descricao || atividade?.atividade || '').trim();
+    if (/^-{3,}$/.test(descricao) || ehInicioDoGuiaNoDayByDay(descricao)) {
+      break;
+    }
+
+    atividadesAteOFimDoDia.push(atividade);
+  }
+
+  return filtrarAtividadesDayByDay(atividadesAteOFimDoDia);
+}
+
 function normalizarTextoRoteiro(texto: string): string {
   return sanitizarTextoPublico(texto)
     .replace(/\r\n/g, '\n')
@@ -403,9 +430,20 @@ function extrairDiasDoRoteiro(texto: string): DiaRoteiroExibicao[] {
 
   let ignorandoSecao = false;
 
-  for (const linha of linhas) {
+  for (let indiceLinha = 0; indiceLinha < linhas.length; indiceLinha += 1) {
+    const linha = linhas[indiceLinha];
     const textoLimpo = limparLinhaRoteiro(linha);
     if (!textoLimpo) {
+      continue;
+    }
+
+    if (/^-{3,}$/.test(textoLimpo)) {
+      const existeOutroDiaDepois = linhas
+        .slice(indiceLinha + 1)
+        .some((linhaSeguinte) => /^(?:[-*•]\s*)?(?:#{1,6}\s*)?(?:\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\s*[–—-]\s*.+|dia\s*0*\d+\b)/i.test(linhaSeguinte.trim()));
+      if (!existeOutroDiaDepois) {
+        break;
+      }
       continue;
     }
 
@@ -697,7 +735,10 @@ function montarDiasRoteiroExibicao(dayByDay: any[] | undefined, roteiro: string)
         titulo: String(dia.titulo || `Dia ${index + 1}`).trim(),
         data: dia.data || extrairDataDoTituloDia(dia.titulo),
         atividades: Array.isArray(dia.atividades)
-          ? filtrarAtividadesDayByDay(dia.atividades).map((atividade: any, atividadeIndex: number) => ({
+          ? (index === dayByDay.length - 1
+            ? filtrarAtividadesUltimoDia(dia.atividades)
+            : filtrarAtividadesDayByDay(dia.atividades)
+          ).map((atividade: any, atividadeIndex: number) => ({
               id: atividade.id ?? atividadeIndex + 1,
               hora: atividade.hora,
               descricao: String(atividade.descricao || atividade.atividade || "").trim(),
