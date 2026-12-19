@@ -882,10 +882,147 @@ function separarTituloERestoRoteiro(titulo: string): { prefixo: string; resto: s
   return { prefixo: tituloLimpo, resto: "" };
 }
 
+function ehRoteiroInterativoMarkdown(texto: string): boolean {
+  return (
+    /^#{1,6}\s+\d{1,2}\/\d{1,2}\s+[–—-]\s+[^|\n]+\|.+$/m.test(texto) &&
+    /🎢\s*Guia das atrações/i.test(texto) &&
+    /🚗\s*Deslocamentos/i.test(texto)
+  );
+}
+
+function renderizarMarkdownInline(texto: string, prefixoChave: string): JSX.Element[] {
+  return texto
+    .split(/(\[.+?]\([^)]+\)|\*\*[^*]+\*\*|\*[^*]+\*)/g)
+    .filter(Boolean)
+    .map((parte, index) => {
+      const link = parte.match(/^\[(.+?)]\(([^)]+)\)$/);
+      if (link) {
+        const href = obterLinkExternoSeguro(link[2]);
+        return href ? (
+          <a
+            key={`${prefixoChave}-${index}`}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-[#ffb15c] underline decoration-white/40 underline-offset-2 hover:text-white"
+          >
+            {link[1]}
+          </a>
+        ) : (
+          <span key={`${prefixoChave}-${index}`}>{link[1]}</span>
+        );
+      }
+
+      if (parte.startsWith("**") && parte.endsWith("**")) {
+        return <strong key={`${prefixoChave}-${index}`}>{parte.slice(2, -2)}</strong>;
+      }
+      if (parte.startsWith("*") && parte.endsWith("*")) {
+        return <em key={`${prefixoChave}-${index}`}>{parte.slice(1, -1)}</em>;
+      }
+      return <span key={`${prefixoChave}-${index}`}>{parte}</span>;
+    });
+}
+
+function RenderRoteiroInterativoMarkdown({ texto }: { texto: string }) {
+  const linhas = sanitizarTextoPublico(texto).replace(/\r\n?/g, "\n").split("\n");
+  const blocos: Array<
+    | { tipo: "heading"; nivel: number; texto: string }
+    | { tipo: "paragraph"; texto: string }
+    | { tipo: "list"; ordenada: boolean; itens: string[] }
+  > = [];
+
+  for (let indice = 0; indice < linhas.length;) {
+    const linha = linhas[indice].trim();
+    if (!linha) {
+      indice += 1;
+      continue;
+    }
+
+    const heading = linha.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      blocos.push({ tipo: "heading", nivel: heading[1].length, texto: heading[2] });
+      indice += 1;
+      continue;
+    }
+
+    const primeiroItem = linha.match(/^([-*+]|•|\d+[.)])\s+(.+)$/);
+    if (primeiroItem) {
+      const ordenada = /^\d/.test(primeiroItem[1]);
+      const itens: string[] = [];
+      while (indice < linhas.length) {
+        const item = linhas[indice].trim().match(/^([-*+]|•|\d+[.)])\s+(.+)$/);
+        if (!item || /^\d/.test(item[1]) !== ordenada) break;
+        itens.push(item[2]);
+        indice += 1;
+      }
+      blocos.push({ tipo: "list", ordenada, itens });
+      continue;
+    }
+
+    const paragrafo = [linha];
+    indice += 1;
+    while (indice < linhas.length && linhas[indice].trim()) {
+      if (/^(#{1,6})\s+/.test(linhas[indice].trim()) || /^([-*+]|•|\d+[.)])\s+/.test(linhas[indice].trim())) {
+        break;
+      }
+      paragrafo.push(linhas[indice].trim());
+      indice += 1;
+    }
+    blocos.push({ tipo: "paragraph", texto: paragrafo.join(" ") });
+  }
+
+  return (
+    <article className="space-y-4 rounded-[28px] bg-[#0b0635] px-4 py-5 text-white shadow-[0_14px_36px_rgba(5,2,24,0.35)] sm:px-6 sm:py-6" style={{ fontFamily: "Montserrat, sans-serif" }}>
+      {blocos.map((bloco, index) => {
+        if (bloco.tipo === "heading") {
+          const conteudo = renderizarMarkdownInline(bloco.texto, `interactive-heading-${index}`);
+          const isDay = /^\d{1,2}\/\d{1,2}\s+[–—-]\s+.+\|/i.test(bloco.texto);
+          if (bloco.nivel === 1) {
+            return <h1 key={index} className="text-xl font-extrabold leading-tight text-[#ff8b1f] sm:text-2xl">{conteudo}</h1>;
+          }
+          return (
+            <h2
+              key={index}
+              className={isDay
+                ? "border-b border-white/15 pb-2 pt-3 text-base font-bold leading-6 text-[#ffb15c]"
+                : "pt-3 text-lg font-extrabold leading-6 text-[#ff8b1f]"}
+            >
+              {conteudo}
+            </h2>
+          );
+        }
+
+        if (bloco.tipo === "list") {
+          const Lista = bloco.ordenada ? "ol" : "ul";
+          return (
+            <Lista key={index} className={`${bloco.ordenada ? "list-decimal" : "list-disc"} list-inside space-y-2 pl-1 text-sm leading-6 text-slate-200 marker:text-[#ff8b1f]`}>
+              {bloco.itens.map((item, itemIndex) => (
+                <li key={`${index}-${itemIndex}`}>
+                  {renderizarMarkdownInline(item, `interactive-list-${index}-${itemIndex}`)}
+                </li>
+              ))}
+            </Lista>
+          );
+        }
+
+        return (
+          <p key={index} className="whitespace-pre-line text-sm leading-6 text-slate-200">
+            {renderizarMarkdownInline(bloco.texto, `interactive-paragraph-${index}`)}
+          </p>
+        );
+      })}
+    </article>
+  );
+}
+
 function RenderRoteiroTexto({ texto, diasSalvos = [] }: {
   texto: string;
   diasSalvos?: DiaRoteiroExibicao[];
 }) {
+  if (ehRoteiroInterativoMarkdown(texto)) {
+    return <RenderRoteiroInterativoMarkdown texto={texto} />;
+  }
+
   const { cabecalho, blocos } = extrairBlocosRoteiro(texto);
   const numerosDias = new Set(
     blocos

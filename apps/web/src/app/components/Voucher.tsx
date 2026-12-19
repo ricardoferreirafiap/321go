@@ -1612,12 +1612,16 @@ export default function Roteiros() {
         const data = textoLimpo(voo?.data);
         const partes: string[] = [];
 
+        if (textoLimpo(voo?.companhia)) partes.push(`Companhia aérea: ${voo.companhia}`);
+        if (textoLimpo(voo?.numero)) partes.push(`Voo: ${voo.numero}`);
         if (origem || destino) {
           partes.push(`Trajeto: ${[origem, destino].filter(Boolean).join(" -> ")}`);
         }
         if (data) {
           partes.push(`Data: ${fmtData(data)}`);
         }
+        if (textoLimpo(voo?.partida)) partes.push(`Partida: ${voo.partida}`);
+        if (textoLimpo(voo?.chegada)) partes.push(`Chegada: ${voo.chegada}`);
         if (partes.length === 0) return "";
         return `${index + 1}) ${partes.join(" | ")}`;
       })
@@ -1642,6 +1646,39 @@ export default function Roteiros() {
         if (textoLimpo(item?.hospedagemEndereco)) partes.push(`Endereço: ${item.hospedagemEndereco}`);
         if (textoLimpo(item?.hospedagemCheckin)) partes.push(`Check-in: ${fmtData(item.hospedagemCheckin)}`);
         if (textoLimpo(item?.hospedagemCheckout)) partes.push(`Check-out: ${fmtData(item.hospedagemCheckout)}`);
+        if (textoLimpo(item?.hospedagemHorarioCheckin)) partes.push(`Horário do check-in: ${item.hospedagemHorarioCheckin}`);
+        if (textoLimpo(item?.hospedagemHorarioCheckout)) partes.push(`Horário do check-out: ${item.hospedagemHorarioCheckout}`);
+        if (partes.length === 0) return "";
+        return `${index + 1}) ${partes.join(" | ")}`;
+      })
+      .filter(Boolean);
+
+    const hospedagensAvulsasResumo = hospedagemFonte
+      .map((item: any, index: number) => {
+        const partes: string[] = [];
+        if (textoLimpo(item?.nome)) partes.push(`Hotel: ${item.nome}`);
+        if (textoLimpo(item?.local)) partes.push(`Local: ${item.local}`);
+        if (textoLimpo(item?.endereco)) partes.push(`Endereço: ${item.endereco}`);
+        if (textoLimpo(item?.checkin)) partes.push(`Check-in: ${fmtData(item.checkin)}`);
+        if (textoLimpo(item?.checkout)) partes.push(`Check-out: ${fmtData(item.checkout)}`);
+        if (textoLimpo(item?.tipoQuarto)) partes.push(`Quarto: ${item.tipoQuarto}`);
+        if (partes.length === 0) return "";
+        return `${index + 1}) ${partes.join(" | ")}`;
+      })
+      .filter(Boolean);
+
+    const transporteResumo = transporteFonte
+      .map((item: any, index: number) => {
+        const partes: string[] = [];
+        if (textoLimpo(item?.tipo)) partes.push(`Tipo: ${item.tipo}`);
+        if (textoLimpo(item?.empresa)) partes.push(`Empresa: ${item.empresa}`);
+        if (textoLimpo(item?.origem) || textoLimpo(item?.destino)) {
+          partes.push(`Trecho: ${[textoLimpo(item?.origem), textoLimpo(item?.destino)].filter(Boolean).join(" -> ")}`);
+        }
+        if (textoLimpo(item?.dataHoraSaida)) partes.push(`Saída: ${item.dataHoraSaida}`);
+        if (textoLimpo(item?.dataHoraChegada)) partes.push(`Chegada: ${item.dataHoraChegada}`);
+        if (textoLimpo(item?.codigoReserva)) partes.push(`Reserva: ${item.codigoReserva}`);
+        if (textoLimpo(item?.descricao)) partes.push(`Detalhes: ${resumirTexto(item.descricao, 180)}`);
         if (partes.length === 0) return "";
         return `${index + 1}) ${partes.join(" | ")}`;
       })
@@ -1659,6 +1696,8 @@ export default function Roteiros() {
         if (origemIda || destinoIda) {
           const idaPartes = [`Ida: ${[origemIda, destinoIda].filter(Boolean).join(" -> ")}`];
           if (textoLimpo(pacote?.dataIda)) idaPartes.push(`Data: ${fmtData(pacote.dataIda)}`);
+          if (textoLimpo(pacote?.horaSaidaIda)) idaPartes.push(`Partida: ${pacote.horaSaidaIda}`);
+          if (textoLimpo(pacote?.horaChegadaIda)) idaPartes.push(`Chegada: ${pacote.horaChegadaIda}`);
           if (textoLimpo(pacote?.duracaoIda)) idaPartes.push(`Duração: ${pacote.duracaoIda}`);
           partes.push(idaPartes.join(" | "));
         }
@@ -1668,6 +1707,8 @@ export default function Roteiros() {
         if (origemVolta || destinoVolta) {
           const voltaPartes = [`Volta: ${[origemVolta, destinoVolta].filter(Boolean).join(" -> ")}`];
           if (textoLimpo(pacote?.dataVolta)) voltaPartes.push(`Data: ${fmtData(pacote.dataVolta)}`);
+          if (textoLimpo(pacote?.horaSaidaVolta)) voltaPartes.push(`Partida: ${pacote.horaSaidaVolta}`);
+          if (textoLimpo(pacote?.horaChegadaVolta)) voltaPartes.push(`Chegada: ${pacote.horaChegadaVolta}`);
           if (textoLimpo(pacote?.duracaoVolta)) voltaPartes.push(`Duração: ${pacote.duracaoVolta}`);
           partes.push(voltaPartes.join(" | "));
         }
@@ -1819,7 +1860,7 @@ export default function Roteiros() {
         const identificacao = textoLimpo(dia?.titulo) || `Dia ${index + 1}`;
         const data = textoLimpo(dia?.data);
         return [
-          `- ${identificacao}${data ? ` | Data: ${data}` : ""}`,
+          `- ${identificacao}${data ? ` | Data: ${fmtData(data)}` : ""}`,
           ...atividades,
         ].join("\n");
       })
@@ -1843,9 +1884,11 @@ export default function Roteiros() {
       destinosTexto ? `- Destino(s) dos voos: ${destinosTexto}` : "",
       montarSecao("- Voos informados:", voosResumo),
       montarSecao("- Hospedagem informada:", hospedagemResumo),
+      montarSecao("- Hospedagens informadas:", hospedagensAvulsasResumo),
       montarSecao("- Detalhes do Voo (Pacotes):", pacotesVooResumo),
       montarSecao("- Detalhes da Hospedagem (Pacotes):", pacotesHospedagemResumo),
       montarSecao("- Detalhes do Traslado (Pacotes):", pacotesTrasladoResumo),
+      montarSecao("- Transportes e transfers contratados:", transporteResumo),
       montarSecao("- Detalhes do Ingresso (Pacotes):", pacotesIngressoResumo),
       montarSecao("- Vouchers dos Pacotes:", vouchersPacotesResumo),
       montarSecao("- Restaurantes:", restauranteResumo),
@@ -1857,36 +1900,33 @@ export default function Roteiros() {
       .filter(Boolean)
       .join("\n");
 
-    const prompt = `Você é um consultor de viagens e deve criar um roteiro personalizado para ${form.cliente || "cliente"}.
+    const prompt = `ROTEIRO INTERATIVO PERSONALIZADO | 321GO PORTAL DO MORUMBI
+
+Crie um roteiro personalizado para ${form.cliente || "cliente"} usando somente os dados abaixo. Não invente informações; omita o que não foi informado.
 
 Contexto da viagem:
 ${contextoPrompt}
 
 ${instrucoesUsuario ? `Instruções personalizadas do usuário (leia e aplique ao roteiro):\n${instrucoesUsuario}\n` : ""}
-Regras:
+Regras do roteiro:
 - Atenda às instruções personalizadas do usuário sempre que forem compatíveis com os compromissos já cadastrados e com a precisão factual.
-- Não apresente como confirmados hotéis, voos, horários, atrações ou reservas que não estejam informados. Quando uma instrução pedir sugestões, inclua-as claramente como sugestões, sem tratá-las como reservas ou compromissos confirmados.
-- Considere o Day by Day já definido como compromisso do viajante: preserve cada data, horário e atividade informada; não remova, substitua ou transfira esses itens para outro dia.
-- Enriqueça cada dia existente com sugestões complementares compatíveis, sem alterar os compromissos informados. Nas atividades novas, comece a descrição com "Sugestão IA:".
-- Inclua no roteiro final todos os dias definidos no Day by Day, usando a data e o título de cada dia.
-- No dia a dia, use o cabeçalho "Dia [número] - [data DD/MM/AAAA, se houver] - [título]" para cada dia.
-- Se não houver um Day by Day definido, proponha uma sequência coerente com as datas e informações disponíveis.
-- Escreva apenas em português do Brasil.
-- Se algum dado não existir, siga o roteiro sem citar ausência de dados.
+- Preserve cada compromisso do Day by Day, com sua data, horário e atividade; não remova, substitua ou transfira compromissos.
+- Não use o rótulo "Sugestão IA". Não apresente sugestões como reservas confirmadas.
+- Em dias de chegada, descanso ou retorno, não sugira atividades fora do hotel.
+- Não sugira Uber nem valores em trechos cobertos por transfer contratado.
+- Fotos e vídeos devem ser links de busca, nunca imagens incorporadas ao texto.
+- Escreva em português do Brasil e use Markdown, links no formato [texto](url) e tópicos.
 
-Formato da resposta (texto simples):
-Título do roteiro:
-Resumo da viagem:
-Dia a dia sugerido:
-Dias existentes: mantenha o título e a data informados; liste os compromissos e depois as sugestões complementares.
-Destaques imperdíveis:
-1) ...
-2) ...
-Dicas práticas:
-Transporte:
-Horários:
-Segurança:
-Clima:`;
+Entregue as seções nesta ordem:
+Substitua os trechos entre colchetes por dados reais e não imprima os colchetes.
+# [Título personalizado do roteiro]
+321GO Portal do Morumbi | [período da viagem, incluindo o ano quando informado]
+## ✈️ Dados da viagem
+## DD/MM – DIA DA SEMANA | TÍTULO (um bloco por dia, seguido somente de tópicos; todo horário deve iniciar um tópico)
+## 🎢 Guia das atrações
+## 🍽️ Guia dos restaurantes
+## 🚗 Deslocamentos (termine com o link "Simular Uber")
+## 💡 Dicas práticas`;
 
     try {
       let respostaFinal = "";
@@ -1934,9 +1974,9 @@ Clima:`;
         ].filter(Boolean)),
       );
 
-      const roteiroFormatado = formatarRespostaRoteiroParaCampo(respostaFinal, {
-        destinosFallback,
-      });
+      const roteiroFormatado = prompt.startsWith("ROTEIRO INTERATIVO")
+        ? respostaFinal.trim()
+        : formatarRespostaRoteiroParaCampo(respostaFinal, { destinosFallback });
       setRoteiro(roteiroFormatado);
 
       const dayByDayGerado = extrairDayByDayDoRoteiro(roteiroFormatado);
